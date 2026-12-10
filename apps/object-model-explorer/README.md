@@ -20,6 +20,8 @@ The generated directory can be served as a static site. For a browser launch lin
 
 A private GitHub repository can still have a public Pages site. For restricted content, use access-controlled Pages where the organization plan supports it. [GitHub Pages visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)
 
+The **Object Model Explorer Pages** workflow builds a preview from a pinned public workgroup snapshot. It includes only libraries marked Final and omits the local capture. Once the repository is eligible for Pages, select **GitHub Actions** as the source in **Settings → Pages**. Run the workflow on `main` from the **Actions** tab. Its deployment reports the site URL, with the Explorer at `/explorer/`.
+
 For offline distribution, attach a ZIP of the built directory to a GitHub Release. Users extract the ZIP and open `index.html`. [GitHub release assets](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 
 ## Test

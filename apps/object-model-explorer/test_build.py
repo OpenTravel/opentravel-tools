@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from build import build, prepare_data, read_capture
+from build_pages import stage_model
 
 
 BROWSE = 'https://www.opentravelmodel.net/console/browse.html'
@@ -62,6 +63,18 @@ class OfflineBuildTest(unittest.TestCase):
         self.assertEqual((console / 'opentravelogo.svg').read_bytes(), logo)
         self.assertIn('"filename":"Common_6_0_0.otm"', (console / 'model-data.js').read_text())
         self.assertEqual(self.file.read_text(), XML)
+
+    def test_pages_staging_keeps_final_libraries_and_preserves_namespace_text(self):
+        source = Path(self.temp.name) / "workgroup"
+        source.mkdir()
+        final_xml = XML.replace("Draft", "Final").replace("/OTM/Common/", "/OTM//Common/")
+        (source / self.filename).write_text(final_xml, encoding="utf-8")
+        (source / "Common_6_1_0.otm").write_text(XML, encoding="utf-8")
+        output = Path(self.temp.name) / "site"
+        stage_model(source, output)
+        published = output / "OTM" / "Common" / self.filename
+        self.assertEqual(published.read_text(), final_xml)
+        self.assertEqual(list(output.rglob("*.otm")), [published])
 
     def test_capture_reads_one_record_per_line(self):
         source = Path(self.temp.name) / 'capture.jsonl'
