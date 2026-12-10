@@ -276,6 +276,42 @@
     }
   });
 
+  test('lists immediate release folders before fetching the selected model', async () => {
+    const api = 'https://api.github.com/repos/OpenTravel/Models';
+    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/revision/OTA2.0/Release/Room_2_0_0.xsd';
+    const responses = new Map([
+      [api + '/commits/main', {sha: 'revision', commit: {tree: {sha: 'root'}}}],
+      [api + '/git/trees/root', {tree: [{path: 'OTA2.0', type: 'tree', sha: 'ota2'}]}],
+      [api + '/git/trees/ota2', {tree: [
+        {path: 'Release', type: 'tree', sha: 'release'},
+        {path: 'README.md', type: 'blob', sha: 'readme'},
+      ]}],
+      [api + '/git/trees/release?recursive=1', {tree: [
+        {path: 'Room_2_0_0.xsd', type: 'blob', mode: '100644'},
+      ]}],
+      [raw, xsd],
+    ]);
+    const requests = [];
+    const realFetch = window.fetch;
+    window.fetch = async (address) => {
+      requests.push(address);
+      if (!responses.has(address)) throw new Error('Unexpected request ' + address);
+      const response = responses.get(address);
+      return new Response(typeof response === 'string' ? response : JSON.stringify(response));
+    };
+    try {
+      const signal = new AbortController().signal;
+      const folders = await ExplorerSources.openTravelFolders('https://github.com/OpenTravel/Models/tree/main/OTA2.0', signal);
+      equal(folders.map(({name}) => name), ['Release']);
+      equal(requests, [...responses.keys()].slice(0, 3));
+      const source = await folders[0].load(signal);
+      equal([source.revision, source.libraries[0].filename], ['revision', 'Room_2_0_0.xsd']);
+      equal(requests, [...responses.keys()]);
+    } finally {
+      window.fetch = realFetch;
+    }
+  });
+
   test('rejects unsupported source hosts without loading them', async () => {
     let message = '';
     try {

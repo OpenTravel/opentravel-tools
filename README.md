@@ -6,4 +6,4 @@ Tools for editing, validating, publishing, and exploring OpenTravel standards an
 
 ## License
 
-The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for the inHotel attribution. OpenTravel specifications, model data, and OpenTravel names and logos are subject to their applicable terms.
+The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE.txt). See [NOTICE](NOTICE.txt) for the inHotel attribution. OpenTravel specifications, model data, and OpenTravel names and logos are subject to their applicable terms.

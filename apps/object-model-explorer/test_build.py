@@ -50,10 +50,11 @@ class OfflineBuildTest(unittest.TestCase):
     def test_direct_file_entry_points_and_rebuild_preserve_model_files(self):
         frontend = Path(self.temp.name) / 'frontend'
         frontend.mkdir()
-        for name in ('browse.html', 'browser.css', 'browser.js', 'model.js', 'sources.js'):
+        for name in ('browse.html', 'browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js'):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'opentravelogo.svg').write_bytes(logo)
+        (frontend / 'favicon.svg').write_bytes(logo)
         snapshot_license = self.root / 'LICENSE'
         snapshot_license.write_text('Model snapshot license', encoding='utf-8')
         build(self.root, {}, frontend)
@@ -62,9 +63,10 @@ class OfflineBuildTest(unittest.TestCase):
         console = self.root / 'console'
         self.assertEqual((console / 'libraryDictionary.html').read_text(), 'browse.html')
         self.assertEqual((console / 'opentravelogo.svg').read_bytes(), logo)
+        self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE', 'NOTICE'):
-            self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / name).read_bytes())
+            self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / f'{name}.txt').read_bytes())
         self.assertEqual(snapshot_license.read_text(encoding='utf-8'), 'Model snapshot license')
         self.assertIn('"filename":"Common_6_0_0.otm"', (console / 'model-data.js').read_text())
         self.assertEqual(self.file.read_text(), XML)

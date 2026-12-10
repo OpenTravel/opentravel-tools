@@ -29,9 +29,21 @@
   ]);
   const publicationUrl = "https://opentravelmodel.net/console/";
   const defaultNamespace = "http://www.opentravel.org/";
-  const main = document.getElementById("main-content");
+  const pageMain = document.getElementById("main-content");
+  const main = document.getElementById("model-view");
+  const workspace = document.getElementById("workspace");
+  const namespaceSidebar = document.getElementById("namespace-sidebar");
   const tree = document.getElementById("namespace-tree");
-  const sourceForm = document.getElementById("github-source");
+  const picker = document.getElementById("source-panel");
+  const sourceTrigger = document.getElementById("change-source");
+  const sourceOptions = [...picker.querySelectorAll('input[name="source-mode"]')];
+  const sourcePanels = {
+    opentravel: document.getElementById("opentravel-source"),
+    custom: document.getElementById("github-source"),
+    local: document.getElementById("local-source"),
+  };
+  const releases = document.getElementById("opentravel-release");
+  const retryReleases = document.getElementById("retry-releases");
   const githubUrl = document.getElementById("github-url");
   const localFolder = document.getElementById("local-folder");
   const sourceStatus = document.getElementById("source-status");
@@ -41,6 +53,7 @@
   let model;
   let loading;
   let rawUrl;
+  let openTravelFolders = [];
 
   function element(tag, className, ...content) {
     const node = document.createElement(tag);
@@ -864,7 +877,7 @@
   }
 
   function render() {
-    if (!model) return;
+    if (!model || main.hidden) return;
     if (rawUrl) {
       URL.revokeObjectURL(rawUrl);
       rawUrl = undefined;
@@ -886,49 +899,131 @@
     } else {
       folder = missingPage();
     }
-    renderTree(folder);
+    if (data.skipped?.length) {
+      main.prepend(message(data.skipped.length + " model files could not be read. Open the source picker for details.", "notice"));
+    }
+    if (!namespaceSidebar.hidden) renderTree(folder);
   }
 
-  async function selectSource(load, label, { keepAddress = false, githubAddress } = {}) {
+  function showPicker(visible) {
+    const hasNamespaces = !visible && model.folders.some(Boolean);
+    picker.hidden = !visible;
+    main.hidden = visible;
+    namespaceSidebar.hidden = !hasNamespaces;
+    workspace.classList.toggle("with-namespaces", hasNamespaces);
+    pageMain.classList.toggle("choosing-source", visible);
+    sourceTrigger.hidden = !model;
+    const label = visible ? "Return to model" : "Change model source";
+    sourceTrigger.setAttribute("aria-label", label);
+    sourceTrigger.title = label;
+    sourceTrigger.setAttribute("aria-expanded", String(visible));
+  }
+
+  function sourceFeedback(text, error = false) {
+    sourceStatus.dataset.error = String(error);
+    sourceStatus.textContent = text;
+  }
+
+  function startLoading(message) {
     loading?.abort();
-    const request = new AbortController();
-    loading = request;
-    sourceStatus.dataset.error = "false";
-    sourceStatus.textContent = "Loading " + label + "…";
+    loading = new AbortController();
+    sourceFeedback(message);
+    return loading;
+  }
+
+  function updateSourceAddress({ githubAddress, release }) {
+    const url = new URL(location.href);
+    if (url.protocol !== "file:") {
+      url.searchParams.delete("source");
+      url.searchParams.delete("release");
+      if (githubAddress) url.searchParams.set("source", githubAddress);
+      if (release) url.searchParams.set("release", release);
+    }
+    url.hash = folderHref("");
+    history.replaceState(null, "", url);
+  }
+
+  async function selectSource(load, label, { keepAddress = false, githubAddress, release } = {}) {
+    const request = startLoading("Loading " + label + "…");
     try {
       const source = await load(request.signal);
       if (request.signal.aborted) return;
       applySource(source);
-      if (!keepAddress) {
-        const url = new URL(location.href);
-        if (url.protocol !== "file:") {
-          if (githubAddress) url.searchParams.set("source", githubAddress);
-          else url.searchParams.delete("source");
-        }
-        url.hash = folderHref("");
-        history.replaceState(null, "", url);
-      }
-      snapshotLabel.textContent = label;
+      if (!keepAddress) updateSourceAddress({ githubAddress, release });
+      snapshotLabel.hidden = false;
+      snapshotLabel.textContent = release || label;
       snapshotLabel.title = source.revision ? "Git revision " + source.revision : "";
       const count = source.libraries.length;
-      sourceStatus.textContent = count + (count === 1 ? " file" : " files") + " loaded from " + label + "."
-        + (source.skipped.length ? " " + source.skipped.length + " unreadable." : "");
+      sourceFeedback(count + (count === 1 ? " file" : " files") + " loaded from " + label + "."
+        + (source.skipped.length ? " " + source.skipped.length + " unreadable." : ""));
       skippedFiles.hidden = !source.skipped.length;
       skippedFiles.querySelector("ul").replaceChildren(...source.skipped.map((file) => element("li", "", file)));
+      showPicker(false);
       render();
+      if (!keepAddress) pageMain.focus();
     } catch (error) {
-      if (request.signal.aborted) return;
-      sourceStatus.dataset.error = "true";
-      sourceStatus.textContent = error.message || "Unable to read the selected model source.";
+      if (!request.signal.aborted) sourceFeedback(error.message || "Unable to read the selected model source.", true);
+    } finally {
+      if (loading === request) loading = undefined;
     }
   }
 
   function selectGitHub(keepAddress = false) {
     const address = githubUrl.value.trim();
-    return selectSource((signal) => window.ExplorerSources.githubSource(address, signal), "GitHub", { keepAddress, githubAddress: address });
+    return selectSource((signal) => window.ExplorerSources.githubSource(address, signal), "GitHub",
+      { keepAddress, githubAddress: address });
   }
 
-  sourceForm.addEventListener("submit", (event) => {
+  function selectRelease(name, keepAddress = false) {
+    const folder = openTravelFolders.find((candidate) => candidate.name === name);
+    if (folder) return selectSource(folder.load, "OpenTravel", { keepAddress, release: name });
+  }
+
+  async function listReleases(savedRelease) {
+    const request = startLoading("Loading OpenTravel releases…");
+    releases.disabled = true;
+    releases.replaceChildren(new Option("Select a release", ""));
+    retryReleases.hidden = true;
+    try {
+      const folders = await window.ExplorerSources.openTravelFolders(
+        OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY, request.signal
+      );
+      if (request.signal.aborted) return;
+      openTravelFolders = folders.sort((a, b) => byName.compare(b.name, a.name));
+      releases.append(...openTravelFolders.map(({ name }) => new Option(name, name)));
+      releases.disabled = !openTravelFolders.length;
+      sourceFeedback(openTravelFolders.length ? "" : "No release folders were found.");
+      if (savedRelease && openTravelFolders.some(({ name }) => name === savedRelease)) {
+        releases.value = savedRelease;
+        selectRelease(savedRelease, true);
+      } else if (savedRelease) {
+        sourceFeedback("The release in this link is unavailable. Choose a release folder.", true);
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        sourceFeedback(error.message || "Unable to list OpenTravel releases.", true);
+        retryReleases.hidden = false;
+      }
+    } finally {
+      if (loading === request) loading = undefined;
+    }
+  }
+
+  function selectMode(mode, savedRelease) {
+    loading?.abort();
+    sourceFeedback("");
+    skippedFiles.hidden = true;
+    for (const option of sourceOptions) option.checked = option.value === mode;
+    for (const [name, panel] of Object.entries(sourcePanels)) panel.hidden = name !== mode;
+    if (mode === "opentravel") listReleases(savedRelease);
+  }
+
+  for (const option of sourceOptions) {
+    option.addEventListener("change", () => selectMode(option.value));
+  }
+  releases.addEventListener("change", () => selectRelease(releases.value));
+  retryReleases.addEventListener("click", () => listReleases());
+  sourcePanels.custom.addEventListener("submit", (event) => {
     event.preventDefault();
     selectGitHub();
   });
@@ -937,23 +1032,45 @@
     localFolder.value = "";
     if (files.length) selectSource((signal) => window.ExplorerSources.localSource(files, signal), "local folder");
   });
+  sourceTrigger.addEventListener("click", () => {
+    if (picker.hidden) {
+      showPicker(true);
+      (sourceOptions.find((option) => option.checked) || sourceOptions[0]).focus();
+    } else {
+      if (loading) {
+        loading.abort();
+        sourceFeedback("");
+        if (releases.disabled && !sourcePanels.opentravel.hidden) retryReleases.hidden = false;
+      }
+      showPicker(false);
+      render();
+    }
+    window.scrollTo(0, 0);
+  });
 
   document.querySelector(".skip-link").addEventListener("click", (event) => {
     event.preventDefault();
-    main.focus();
+    pageMain.focus();
   });
   window.addEventListener("hashchange", () => {
     render();
-    main.focus();
+    if (!main.hidden) pageMain.focus();
     window.scrollTo(0, 0);
   });
+
+  const params = new URLSearchParams(location.search);
   if (window.OTM_DATA) {
+    selectMode("local");
     applySource(window.OTM_DATA);
+    snapshotLabel.hidden = false;
     snapshotLabel.textContent = "Local snapshot";
+    showPicker(false);
     render();
-  } else {
-    const address = new URLSearchParams(location.search).get("source");
-    if (address) githubUrl.value = address;
+  } else if (params.has("release")) {
+    selectMode("opentravel", params.get("release"));
+  } else if (params.has("source")) {
+    selectMode("custom");
+    githubUrl.value = params.get("source");
     selectGitHub(true);
   }
 })();

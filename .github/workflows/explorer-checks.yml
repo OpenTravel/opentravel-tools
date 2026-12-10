@@ -6,8 +6,8 @@ on:
       - 'apps/object-model-explorer/**'
       - 'explorer/**'
       - 'index.html'
-      - 'LICENSE'
-      - 'NOTICE'
+      - 'LICENSE.txt'
+      - 'NOTICE.txt'
       - '.github/workflows/explorer-checks.yml'
 
 permissions:

@@ -8,8 +8,11 @@ Originally developed by inHotel and contributed to OpenTravel Alliance. For comm
 
 Open the [hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/) or open `frontend/browse.html` from a local checkout.
 
-- **GitHub URL.** The Explorer starts with the [OpenTravel 2.0 2020A Object Suite](https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/OTA2.0_2020A_ObjectSuite). Paste a public GitHub repository or folder URL into **GitHub URL**, then select **Load GitHub source** to browse another source. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. A hosted Explorer link includes the selected GitHub source after you load it. If you reach GitHub’s public API rate limit, use a downloaded folder.
-- **Open local folder.** Choose an extracted publication or a directory containing `.otm`, `.xsd`, or `.schema.json` files. Use a browser with folder-picker support. Local files are read in the browser and are never uploaded.
+- **OpenTravel.** Lists the immediate release folders in [OpenTravel Specifications](https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0). Choose a folder to load its model. The repository root is set by `OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY` in [`config.js`](frontend/config.js).
+- **Custom URL.** Paste a public GitHub repository or folder URL, then select **Load GitHub source**. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. If you reach GitHub’s public API rate limit, use a downloaded folder.
+- **Local folder.** Choose an extracted publication or a directory containing `.otm`, `.xsd`, or `.schema.json` files. Use a browser with folder-picker support. Local files are read in the browser and are never uploaded.
+
+Use **Change model source** in the toolbar to choose another model after opening one.
 
 Authored OTM files provide object dictionaries, dependency references, and local validation. Published schema files provide a searchable declaration dictionary and the raw source. GitHub Pages serves the Explorer directly from the root of the `main` branch. The tooling repository and deployment carry no model snapshot.
 

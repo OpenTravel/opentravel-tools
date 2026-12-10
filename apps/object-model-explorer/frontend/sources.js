@@ -114,13 +114,16 @@
     return response;
   }
 
-  async function githubSource(address, signal) {
+  async function githubJson(api, suffix, signal) {
+    return (await get(api + suffix, signal)).json();
+  }
+
+  async function resolveGitHub(address, signal) {
     const { owner, repo, kind, segments } = parseGitHubUrl(address);
     const repository = urlPath([owner, repo]);
     const api = "https://api.github.com/repos/" + repository;
     const raw = "https://raw.githubusercontent.com/" + repository;
-    const json = async (suffix) => (await get(api + suffix, signal)).json();
-    const refParts = kind ? segments : [(await json("")).default_branch];
+    const refParts = kind ? segments : [(await githubJson(api, "", signal)).default_branch];
 
     let commit;
     let relative;
@@ -135,9 +138,22 @@
     }
     if (!commit) throw Error("The GitHub branch, tag, or commit could not be found.");
 
+    let tree = commit.commit.tree.sha;
+    if (kind !== "blob") {
+      for (const name of relative) {
+        const listing = await githubJson(api, "/git/trees/" + tree, signal);
+        const folder = listing.tree.find((entry) => entry.path === name && entry.type === "tree");
+        if (!folder) throw Error("The selected folder was not found in the GitHub revision.");
+        tree = folder.sha;
+      }
+    }
+    return { api, raw, kind, relative, revision: commit.sha, tree };
+  }
+
+  async function readGitHubSource({ api, raw, kind, relative, revision, tree }, signal) {
     const read = async ({ path }) => {
       const filePath = kind === "blob" ? relative : [...relative, ...path.split("/")];
-      return (await get(raw + "/" + urlPath([commit.sha, ...filePath]), signal)).text();
+      return (await get(raw + "/" + urlPath([revision, ...filePath]), signal)).text();
     };
 
     let entries;
@@ -145,20 +161,31 @@
       const path = relative.at(-1) || "";
       entries = formatFor(path) ? [{ path }] : [];
     } else {
-      let tree = commit.commit.tree.sha;
-      for (const name of relative) {
-        const folder = (await json("/git/trees/" + tree)).tree.find((entry) => entry.path === name && entry.type === "tree");
-        if (!folder) throw Error("The selected folder was not found in the GitHub revision.");
-        tree = folder.sha;
-      }
-      const listing = await json("/git/trees/" + tree + "?recursive=1");
+      const listing = await githubJson(api, "/git/trees/" + tree + "?recursive=1", signal);
       if (listing.truncated) throw Error("This GitHub tree is too large to list. Select a subfolder or open a downloaded folder.");
       entries = listing.tree.filter(({ path, type, mode }) => type === "blob" && mode !== "120000" && formatFor(path));
     }
 
     const data = await buildSource(entries, read, signal);
-    return { ...data, revision: commit.sha };
+    return { ...data, revision };
   }
 
-  window.ExplorerSources = { localSource, githubSource };
+  async function githubSource(address, signal) {
+    return readGitHubSource(await resolveGitHub(address, signal), signal);
+  }
+
+  async function openTravelFolders(address, signal) {
+    const source = await resolveGitHub(address, signal);
+    if (source.kind === "blob") throw Error("The OpenTravel source must point to a GitHub folder.");
+    const listing = await githubJson(source.api, "/git/trees/" + source.tree, signal);
+    if (listing.truncated) throw Error("GitHub could not list all OpenTravel release folders.");
+    return listing.tree.filter(({ type }) => type === "tree").map(({ path, sha }) => ({
+      name: path,
+      load: (loadSignal) => readGitHubSource(
+        { ...source, relative: [...source.relative, path], tree: sha }, loadSignal
+      ),
+    }));
+  }
+
+  window.ExplorerSources = { localSource, githubSource, openTravelFolders };
 })();

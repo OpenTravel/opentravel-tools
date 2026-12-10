@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>OpenTravel Model Explorer</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="browser.css">
+  <script defer src="config.js"></script>
   <script defer src="sources.js"></script>
   <script defer src="model.js"></script>
   <script defer src="browser.js"></script>
@@ -17,39 +19,61 @@
       <img class="brand-logo" src="opentravelogo.svg" alt="OpenTravel Alliance" width="265" height="83">
       <span class="brand-name">Model Explorer</span>
     </a>
-    <span class="snapshot-label"><span aria-hidden="true"></span><strong id="snapshot-label">Model source</strong></span>
+    <div class="masthead-actions">
+      <span class="snapshot-label" id="snapshot-label" hidden></span>
+      <button type="button" id="change-source" class="source-trigger" aria-label="Change model source"
+        title="Change model source" aria-controls="source-panel" aria-expanded="false" hidden>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4 4-4-4 4-4"/>
+        </svg>
+      </button>
+    </div>
   </header>
-  <div class="workspace">
-    <aside class="sidebar">
-      <details class="source-panel" open>
-        <summary>Model source</summary>
-        <form id="github-source">
+  <div class="workspace" id="workspace">
+    <aside class="sidebar" id="namespace-sidebar" hidden>
+      <details class="namespace-menu" open>
+        <summary>Namespaces</summary>
+        <nav id="namespace-tree" class="namespace-tree" aria-label="Namespaces"></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="main choosing-source" tabindex="-1">
+      <section class="source-panel" id="source-panel" aria-labelledby="source-heading">
+        <h1 id="source-heading">Model source</h1>
+        <fieldset class="source-options" aria-label="Choose a model source">
+          <label><input type="radio" name="source-mode" value="opentravel">OpenTravel</label>
+          <label><input type="radio" name="source-mode" value="custom">Custom URL</label>
+          <label><input type="radio" name="source-mode" value="local">Local folder</label>
+        </fieldset>
+        <div id="opentravel-source" hidden>
+          <label for="opentravel-release">Release folder</label>
+          <select id="opentravel-release" disabled>
+            <option value="">Select a release</option>
+          </select>
+          <button class="action" type="button" id="retry-releases" hidden>Retry loading releases</button>
+        </div>
+        <form id="github-source" hidden>
           <label for="github-url">GitHub URL</label>
-          <input id="github-url" type="url" required value="https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/OTA2.0_2020A_ObjectSuite">
-          <button type="submit">Load GitHub source</button>
+          <input id="github-url" type="url" required placeholder="https://github.com/…">
+          <button class="action" type="submit">Load GitHub source</button>
         </form>
-        <label for="local-folder">Open local folder</label>
-        <input id="local-folder" type="file" webkitdirectory multiple>
+        <div id="local-source" hidden>
+          <label for="local-folder">Open local folder</label>
+          <input id="local-folder" type="file" webkitdirectory multiple>
+        </div>
         <p id="source-status" role="status"></p>
         <details id="source-skipped" hidden>
           <summary>Skipped files</summary>
           <ul></ul>
         </details>
-      </details>
-      <details class="namespace-menu" open>
-        <summary>Namespaces</summary>
-        <nav id="namespace-tree" class="namespace-tree" aria-label="Namespaces"></nav>
-      </details>
-      <p class="explorer-credits">
-        Originally developed by inHotel.<br>
-        <a href="https://inhotel.io">Implementation and support</a><br>
-        <a href="../../../LICENSE">Apache 2.0 license</a> · <a href="../../../NOTICE">Attribution notice</a>
-      </p>
-    </aside>
-    <main id="main-content" class="main" tabindex="-1">
-      <p class="empty">Choose a GitHub source or a local model folder.</p>
-      <noscript><p>Enable JavaScript to browse a model source.</p></noscript>
+        <noscript><p>Enable JavaScript to browse a model source.</p></noscript>
+      </section>
+      <div id="model-view" hidden></div>
     </main>
   </div>
+  <footer class="site-footer">
+    <a href="../../../LICENSE.txt" target="_blank" rel="noopener">License</a>
+    <a href="../../../NOTICE.txt" target="_blank" rel="noopener">Notice</a>
+  </footer>
 </body>
 </html>

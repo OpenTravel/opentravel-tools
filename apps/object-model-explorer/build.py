@@ -155,11 +155,11 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
     # Only builds made from an explicitly supplied local snapshot load its generated data.
     shell = shell.replace(b'<script defer src="sources.js"></script>',
                           b'<script defer src="model-data.js"></script>\n  <script defer src="sources.js"></script>')
-    shell = shell.replace(b'../../../LICENSE', b'LICENSE.txt').replace(b'../../../NOTICE', b'NOTICE.txt')
-    asset_names = ('browser.css', 'browser.js', 'model.js', 'sources.js', 'opentravelogo.svg')
+    shell = shell.replace(b'../../../LICENSE.txt', b'LICENSE.txt').replace(b'../../../NOTICE.txt', b'NOTICE.txt')
+    asset_names = ('browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js', 'opentravelogo.svg', 'favicon.svg')
     assets = {name: (frontend / name).read_bytes() for name in asset_names}
     for name in ('LICENSE', 'NOTICE'):
-        assets[f'{name}.txt'] = (REPO_ROOT / name).read_bytes()
+        assets[f'{name}.txt'] = (REPO_ROOT / f'{name}.txt').read_bytes()
     console = repository / 'console'
     console.mkdir(exist_ok=True)
     payload = json.dumps(data, ensure_ascii=True, separators=(',', ':'))
