@@ -7,7 +7,7 @@ Explore OpenTravel model libraries, versions, object relationships, validation r
 You need Python 3.10 or newer and a downloaded OpenTravel model snapshot with versioned `.otm` files under the published namespace folders (`OTM/`, `Sandbox/`, `M2C/`, and `sigtravel/`, as available). From the root of this tools repository, run:
 
 ```sh
-python3 apps/explorer/build.py --repository /path/to/opentravelmodel.net
+python3 apps/object-model-explorer/build.py --repository /path/to/opentravelmodel.net
 ```
 
 The builder writes `index.html` and `console/` into the supplied snapshot directory. Use a copy if you want to preserve an existing Explorer build. Open the generated `index.html` in a JavaScript-enabled browser. Keep the model folders and `console/` together for raw downloads.
@@ -27,7 +27,7 @@ For offline distribution, attach a ZIP of the built directory to a GitHub Releas
 Run the builder tests from the root of this repository:
 
 ```sh
-python3 -B -m unittest discover -s apps/explorer -p 'test_build.py'
+python3 -B -m unittest discover -s apps/object-model-explorer -p 'test_build.py'
 ```
 
-Open `apps/explorer/tests/model.html` in a JavaScript-enabled browser to run the dependency-index tests.
+Open `apps/object-model-explorer/tests/model.html` in a JavaScript-enabled browser to run the dependency-index tests.
