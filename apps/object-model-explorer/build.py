@@ -13,7 +13,8 @@ import xml.etree.ElementTree as ET
 
 
 TOOL_DIR = Path(__file__).resolve().parent
-DEFAULT_REPOSITORY = TOOL_DIR.parent.parent / 'opentravelmodel.net'
+REPO_ROOT = TOOL_DIR.parent.parent
+DEFAULT_REPOSITORY = REPO_ROOT / 'opentravelmodel.net'
 DEFAULT_CAPTURE = TOOL_DIR / 'published-views.jsonl.gz'
 ROOT_NAMESPACES = ('sigtravel', 'Sandbox', 'OTM', 'M2C')
 NAMESPACE_PREFIX = 'http://www.opentravel.org/'
@@ -154,6 +155,8 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
     shell = (frontend / 'browse.html').read_bytes()
     asset_names = ('browser.css', 'browser.js', 'model.js', 'opentravelogo.svg')
     assets = {name: (frontend / name).read_bytes() for name in asset_names}
+    for name in ('LICENSE', 'NOTICE'):
+        assets[f'{name}.txt'] = (REPO_ROOT / name).read_bytes()
     console = repository / 'console'
     console.mkdir(exist_ok=True)
     payload = json.dumps(data, ensure_ascii=True, separators=(',', ':'))

@@ -55,12 +55,18 @@ class OfflineBuildTest(unittest.TestCase):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'opentravelogo.svg').write_bytes(logo)
+        snapshot_license = self.root / 'LICENSE'
+        snapshot_license.write_text('Model snapshot license', encoding='utf-8')
         build(self.root, {}, frontend)
         build(self.root, {}, frontend)
         self.assertTrue((self.root / 'index.html').is_file())
         console = self.root / 'console'
         self.assertEqual((console / 'libraryDictionary.html').read_text(), 'browse.html')
         self.assertEqual((console / 'opentravelogo.svg').read_bytes(), logo)
+        tools_root = Path(__file__).resolve().parents[2]
+        for name in ('LICENSE', 'NOTICE'):
+            self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / name).read_bytes())
+        self.assertEqual(snapshot_license.read_text(encoding='utf-8'), 'Model snapshot license')
         self.assertIn('"filename":"Common_6_0_0.otm"', (console / 'model-data.js').read_text())
         self.assertEqual(self.file.read_text(), XML)
 

@@ -73,6 +73,7 @@ button, input { font: inherit; }
 .namespace-menu > summary::-webkit-details-marker { display: none; }
 .namespace-menu > summary::after { content: "▸"; float: right; font-size: 0.95rem; line-height: 1.1; }
 .namespace-menu[open] > summary::after { transform: rotate(90deg); }
+.explorer-credits { margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--control-line); color: var(--muted); font-size: 0.85rem; }
 .namespace-tree ul { margin: 0; padding: 0; list-style: none; }
 .namespace-tree ul ul { margin-left: 9px; padding-left: 8px; border-left: 1px solid var(--control-line); }
 .tree-row { display: flex; align-items: stretch; gap: 1px; margin-bottom: 2px; border-radius: 6px; }

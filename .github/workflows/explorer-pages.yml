@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'apps/object-model-explorer/**'
+      - 'LICENSE'
+      - 'NOTICE'
       - '.github/workflows/explorer-pages.yml'
   workflow_dispatch:
 

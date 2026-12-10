@@ -2,6 +2,8 @@
 
 Explore OpenTravel model libraries, versions, object relationships, validation results, and raw OTM content. The generated site uses HTML, CSS, and JavaScript. Once built, it can be opened directly from disk without a server or sign-in.
 
+Originally developed by inHotel and contributed to OpenTravel Alliance. For commercial implementation and support, [contact inHotel](https://inhotel.io).
+
 ## Build and open locally
 
 You need Python 3.10 or newer and a downloaded OpenTravel model snapshot with versioned `.otm` files under the published namespace folders (`OTM/`, `Sandbox/`, `M2C/`, and `sigtravel/`, as available). From the root of this tools repository, run:
@@ -22,7 +24,7 @@ A private GitHub repository can still have a public Pages site. For restricted c
 
 The **Object Model Explorer Pages** workflow builds a preview from a pinned public workgroup snapshot. It includes only libraries marked Final and omits the local capture. Once the repository is eligible for Pages, select **GitHub Actions** as the source in **Settings → Pages**. Run the workflow on `main` from the **Actions** tab. Its deployment reports the site URL, with the Explorer at `/explorer/`.
 
-For offline distribution, attach a ZIP of the built directory to a GitHub Release. Users extract the ZIP and open `index.html`. [GitHub release assets](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+For offline distribution, attach a ZIP of the built directory to a GitHub Release. Users extract the ZIP and open `index.html`. The build includes the Explorer’s `console/LICENSE.txt` and `console/NOTICE.txt` alongside the application files. [GitHub release assets](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
 
 ## Test
 
