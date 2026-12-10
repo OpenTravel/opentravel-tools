@@ -3,6 +3,7 @@
 <title>Offline OTM model tests</title>
 <pre id="results"></pre>
 <script src="../frontend/model.js"></script>
+<script src="../frontend/sources.js"></script>
 <script>
   const tests = [];
   const test = (name, verify) => tests.push([name, verify]);
@@ -219,16 +220,84 @@
     equal(model.resolveEntity('Query_Find', 'urn:alpha', null, {label: 'Unrelated'}), null);
   });
 
-  let failed = 0;
-  for (const [name, verify] of tests) {
-    try {
-      verify();
-      results.textContent += `PASS ${name}\n`;
-    } catch (error) {
-      failed++;
-      results.textContent += `FAIL ${name}\n${error.stack}\n`;
-    }
+  const xsd = '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:example"><xs:element name="Room"/></xs:schema>';
+  const json = '{"title":"Room","definitions":{"Room":{"type":"object"}}}';
+  const otm = '<Library><Name>Room</Name><Namespace>urn:room</Namespace><BusinessObject name="Room"/></Library>';
+
+  function localFile(relative, text) {
+    const file = new File([text], relative.split('/').at(-1));
+    Object.defineProperty(file, 'webkitRelativePath', {value: 'Selected/' + relative});
+    return file;
   }
-  document.body.dataset.testResult = failed ? 'failure' : 'pass';
-  results.textContent += `${tests.length - failed}/${tests.length} passed`;
+
+  test('opens local model libraries and published schemas with their relative folders', async () => {
+    const source = await ExplorerSources.localSource([
+      localFile('OTM/Room_1_0_0.otm', otm),
+      localFile('Publication/xml/Room_2_0_0.xsd', xsd),
+      localFile('Publication/json/Room_2_0_0.schema.json', json),
+      localFile('Publication/xml/unreadable.xsd', '<invalid'),
+      localFile('readme.txt', 'Release notes'),
+    ], new AbortController().signal);
+    equal(source.libraries.map(({format, version}) => [format, version]),
+      [['otm', '1.0.0'], ['json', '2.0.0'], ['xsd', '2.0.0']]);
+    equal(source.skipped, ['Publication/xml/unreadable.xsd']);
+    const model = OTMModel.buildModel(source);
+    equal(model.libraryByPath.get('OTM/Room_1_0_0.otm').entityByName.get('Room').name, 'Room');
+    equal(model.libraryByPath.get('Publication/xml/Room_2_0_0.xsd').schema.getAttribute('targetNamespace'), 'urn:example');
+    equal(model.libraryByPath.get('Publication/json/Room_2_0_0.schema.json').schema.definitions.Room.type, 'object');
+  });
+
+  test('loads only files under the GitHub folder at the resolved commit', async () => {
+    const prefix = 'https://api.github.com/repos/OpenTravel/Models';
+    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/commit-id/Suite/Room_2_0_0.xsd';
+    const results = new Map([
+      [prefix + '/commits/main', {sha: 'commit-id', commit: {tree: {sha: 'root-tree'}}}],
+      [prefix + '/git/trees/root-tree', {tree: [{path: 'Suite', type: 'tree', sha: 'suite-tree'}]}],
+      [prefix + '/git/trees/suite-tree?recursive=1', {tree: [
+        {path: 'Room_2_0_0.xsd', type: 'blob', mode: '100644'},
+        {path: 'link.xsd', type: 'blob', mode: '120000'},
+      ]}],
+      [raw, xsd],
+    ]);
+    const realFetch = window.fetch;
+    window.fetch = async (address, options) => {
+      equal(options.credentials, 'omit');
+      if (!results.has(address)) throw new Error('Unexpected request ' + address);
+      const response = results.get(address);
+      return new Response(typeof response === 'string' ? response : JSON.stringify(response));
+    };
+    try {
+      const source = await ExplorerSources.githubSource('https://github.com/OpenTravel/Models/tree/main/Suite',
+        new AbortController().signal);
+      equal(source.revision, 'commit-id');
+      equal(source.libraries.map(({path, namespace}) => [path, namespace]), [['Room_2_0_0.xsd', 'urn:example']]);
+    } finally {
+      window.fetch = realFetch;
+    }
+  });
+
+  test('rejects unsupported source hosts without loading them', async () => {
+    let message = '';
+    try {
+      await ExplorerSources.githubSource('https://example.com/Model', new AbortController().signal);
+    } catch (error) {
+      message = error.message;
+    }
+    equal(message, 'Enter a public github.com repository or folder URL.');
+  });
+
+  (async () => {
+    let failed = 0;
+    for (const [name, verify] of tests) {
+      try {
+        await verify();
+        results.textContent += `PASS ${name}\n`;
+      } catch (error) {
+        failed++;
+        results.textContent += `FAIL ${name}\n${error.stack}\n`;
+      }
+    }
+    document.body.dataset.testResult = failed ? 'failure' : 'pass';
+    results.textContent += `${tests.length - failed}/${tests.length} passed`;
+  })();
 </script>

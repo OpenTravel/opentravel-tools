@@ -2,8 +2,8 @@
 
 Tools for editing, validating, publishing, and exploring OpenTravel standards and data models.
 
-- [OpenTravel Model Explorer](apps/object-model-explorer/) browses OpenTravel model libraries and their relationships from a local or hosted snapshot.
+- [Launch the OpenTravel Model Explorer](https://opentravel.github.io/opentravel-tools/explorer/) to browse libraries and schemas from GitHub or a local folder. See the [Explorer documentation](apps/object-model-explorer/).
 
 ## License
 
-The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for the inHotel attribution. OpenTravel specifications, model data (including the bundled view metadata), and OpenTravel names and logos are subject to their applicable terms.
+The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for the inHotel attribution. OpenTravel specifications, model data, and OpenTravel names and logos are subject to their applicable terms.

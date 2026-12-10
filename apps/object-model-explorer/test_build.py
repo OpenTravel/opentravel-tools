@@ -4,7 +4,6 @@ import unittest
 from pathlib import Path
 
 from build import build, prepare_data, read_capture
-from build_pages import stage_model
 
 
 BROWSE = 'https://www.opentravelmodel.net/console/browse.html'
@@ -51,7 +50,7 @@ class OfflineBuildTest(unittest.TestCase):
     def test_direct_file_entry_points_and_rebuild_preserve_model_files(self):
         frontend = Path(self.temp.name) / 'frontend'
         frontend.mkdir()
-        for name in ('browse.html', 'browser.css', 'browser.js', 'model.js'):
+        for name in ('browse.html', 'browser.css', 'browser.js', 'model.js', 'sources.js'):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'opentravelogo.svg').write_bytes(logo)
@@ -70,17 +69,16 @@ class OfflineBuildTest(unittest.TestCase):
         self.assertIn('"filename":"Common_6_0_0.otm"', (console / 'model-data.js').read_text())
         self.assertEqual(self.file.read_text(), XML)
 
-    def test_pages_staging_keeps_final_libraries_and_preserves_namespace_text(self):
-        source = Path(self.temp.name) / "workgroup"
-        source.mkdir()
-        final_xml = XML.replace("Draft", "Final").replace("/OTM/Common/", "/OTM//Common/")
-        (source / self.filename).write_text(final_xml, encoding="utf-8")
-        (source / "Common_6_1_0.otm").write_text(XML, encoding="utf-8")
-        output = Path(self.temp.name) / "site"
-        stage_model(source, output)
-        published = output / "OTM" / "Common" / self.filename
-        self.assertEqual(published.read_text(), final_xml)
-        self.assertEqual(list(output.rglob("*.otm")), [published])
+    def test_pages_launcher_serves_only_the_application(self):
+        root = Path(__file__).resolve().parents[2]
+        page = root / 'explorer' / 'index.html'
+        self.assertIn('href="explorer/"', (root / 'index.html').read_text())
+        self.assertIn('../apps/object-model-explorer/frontend/browse.html', page.read_text())
+        frontend = root / 'apps' / 'object-model-explorer' / 'frontend'
+        shell = (frontend / 'browse.html').read_text()
+        self.assertIn('src="sources.js"', shell)
+        self.assertNotIn('model-data.js', shell)
+        self.assertFalse((frontend.parent / 'published-views.jsonl.gz').exists())
 
     def test_capture_reads_one_record_per_line(self):
         source = Path(self.temp.name) / 'capture.jsonl'

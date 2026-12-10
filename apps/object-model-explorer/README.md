@@ -1,37 +1,34 @@
 # OpenTravel Model Explorer
 
-Explore OpenTravel model libraries, versions, object relationships, validation results, and raw OTM content. The generated site uses HTML, CSS, and JavaScript. Once built, it can be opened directly from disk without a server or sign-in.
+Explore OpenTravel model libraries and published XML and JSON schemas. The Explorer runs in the browser and loads model files from the source you select.
 
 Originally developed by inHotel and contributed to OpenTravel Alliance. For commercial implementation and support, [contact inHotel](https://inhotel.io).
 
-## Build and open locally
+## Choose a model source
 
-You need Python 3.10 or newer and a downloaded OpenTravel model snapshot with versioned `.otm` files under the published namespace folders (`OTM/`, `Sandbox/`, `M2C/`, and `sigtravel/`, as available). From the root of this tools repository, run:
+Open the [hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/) or open `frontend/browse.html` from a local checkout.
+
+- **GitHub URL.** The Explorer starts with the [OpenTravel 2.0 2020A Object Suite](https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/OTA2.0_2020A_ObjectSuite). Paste a public GitHub repository or folder URL into **GitHub URL**, then select **Load GitHub source** to browse another source. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. A hosted Explorer link includes the selected GitHub source after you load it. If you reach GitHub’s public API rate limit, use a downloaded folder.
+- **Open local folder.** Choose an extracted publication or a directory containing `.otm`, `.xsd`, or `.schema.json` files. Use a browser with folder-picker support. Local files are read in the browser and are never uploaded.
+
+Authored OTM files provide object dictionaries, dependency references, and local validation. Published schema files provide a searchable declaration dictionary and the raw source. GitHub Pages serves the Explorer directly from the root of the `main` branch. The tooling repository and deployment carry no model snapshot.
+
+## Build an offline model copy
+
+For a shareable offline build with your chosen model already loaded, use Python 3.10 or newer. From the root of this repository, run:
 
 ```sh
 python3 apps/object-model-explorer/build.py --repository /path/to/opentravelmodel.net
 ```
 
-The builder writes `index.html` and `console/` into the supplied snapshot directory. Use a copy if you want to preserve an existing Explorer build. Open the generated `index.html` in a JavaScript-enabled browser. Keep the model folders and `console/` together for raw downloads.
-
-The bundled `published-views.jsonl.gz` contains metadata captured from the OpenTravel model repository on 25 November 2026. Use `--capture` to supply matching metadata for a different snapshot, or point it to an empty JSON Lines file to build from the model files alone. The Explorer uses the available OTM details and calculated references where captured views are unavailable. Some captured Uses / Where-Used, Releases, and Assemblies views show errors returned by the repository.
-
-## Share a built Explorer
-
-The generated directory can be served as a static site. For a browser launch link on GitHub, GitHub Pages can publish a build from a version-pinned model snapshot approved for the site's audience. Keep the generated pages, assets, and included model files together. The model data is included in the browser bundle. [GitHub Pages publishing options](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-A private GitHub repository can still have a public Pages site. For restricted content, use access-controlled Pages where the organization plan supports it. [GitHub Pages visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)
-
-The **Object Model Explorer Pages** workflow builds a preview from a pinned public workgroup snapshot. It includes only libraries marked Final and omits the local capture. Once the repository is eligible for Pages, select **GitHub Actions** as the source in **Settings → Pages**. Run the workflow on `main` from the **Actions** tab. Its deployment reports the site URL, with the Explorer at `/explorer/`.
-
-For offline distribution, attach a ZIP of the built directory to a GitHub Release. Users extract the ZIP and open `index.html`. The build includes the Explorer’s `console/LICENSE.txt` and `console/NOTICE.txt` alongside the application files. [GitHub release assets](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+The builder reads versioned OTM libraries under the snapshot's namespace folders, such as `OTM/` and `Sandbox/`. It writes `index.html` and `console/` into the supplied directory, including the Explorer license and notice. Use a copy to preserve an existing build. Pass `--capture` if you have matching published view metadata to include.
 
 ## Test
 
-Run the builder tests from the root of this repository:
+Run the builder and static launcher checks from the repository root:
 
 ```sh
 python3 -B -m unittest discover -s apps/object-model-explorer -p 'test_build.py'
 ```
 
-Open `apps/object-model-explorer/tests/model.html` in a JavaScript-enabled browser to run the dependency-index tests.
+Open `tests/model.html` in a JavaScript-enabled browser to run the model and source tests.

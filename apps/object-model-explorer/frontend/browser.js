@@ -17,6 +17,11 @@
     ["entityUsage.html", "Where-Used"],
     ["entityValidation.html", "Errors & Warnings"],
   ]);
+  const schemaTabs = new Map([
+    ["libraryDictionary.html", "Dictionary"],
+    ["libraryInfo.html", "General Info"],
+    ["libraryRawContent.html", "Raw Content"],
+  ]);
   const relatedTabs = new Map([
     ["releaseView.html", "Release"],
     ["releaseAssemblies.html", "Release Assemblies"],
@@ -26,7 +31,16 @@
   const defaultNamespace = "http://www.opentravel.org/";
   const main = document.getElementById("main-content");
   const tree = document.getElementById("namespace-tree");
-  const data = window.OTM_DATA;
+  const sourceForm = document.getElementById("github-source");
+  const githubUrl = document.getElementById("github-url");
+  const localFolder = document.getElementById("local-folder");
+  const sourceStatus = document.getElementById("source-status");
+  const skippedFiles = document.getElementById("source-skipped");
+  const snapshotLabel = document.getElementById("snapshot-label");
+  let data;
+  let model;
+  let loading;
+  let rawUrl;
 
   function element(tag, className, ...content) {
     const node = document.createElement(tag);
@@ -51,14 +65,6 @@
     return element("p", className, text);
   }
 
-  if (!data || !window.OTMModel) {
-    main.replaceChildren(element("h1", "", "Snapshot unavailable"), message(
-      "Keep browse.html, browser.css, browser.js, model.js and model-data.js in the same folder."
-    ));
-    return;
-  }
-
-  const model = window.OTMModel.buildModel(data);
   const parents = new Map();
   const folderByNamespace = new Map();
   const namespaceByFolder = new Map();
@@ -74,44 +80,8 @@
   const fileTail = (path) => path.split("/").at(-1);
   const folderParent = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   const cleanPage = (page) => page.replace(/\.htm$/, ".html");
-  const filenameKey = (filename) => filename.replace(/_\d+_\d+_\d+(?=\.)/, "");
+  const filenameKey = (filename) => filename.replace(/_\d+_\d+_\d+(?=(?:_Trim)?\.)/i, "");
   const namespaceKey = (namespace) => namespace.replace(/^https?:\/\/(?:www\.)?([^/]+)/i, (_, host) => host.toLowerCase()).replace(/\/$/, "");
-
-  for (const folder of model.folders) {
-    if (!folder) continue;
-    const index = folder.lastIndexOf("/");
-    const parent = index < 0 ? "" : folder.slice(0, index);
-    if (!parents.has(parent)) parents.set(parent, []);
-    parents.get(parent).push(folder);
-    namespaceByFolder.set(folder, defaultNamespace + folder);
-  }
-  for (const [folder, children] of parents) {
-    children.sort((a, b) => {
-      const ai = rootOrder.indexOf(a);
-      const bi = rootOrder.indexOf(b);
-      if (!folder && (ai >= 0 || bi >= 0)) return (ai < 0 ? rootOrder.length : ai) - (bi < 0 ? rootOrder.length : bi);
-      return byName.compare(fileTail(a), fileTail(b));
-    });
-  }
-
-  function indexNamespace(namespace, library) {
-    if (!namespace) return;
-    const key = namespaceKey(namespace);
-    if (!librariesByNamespace.has(key)) librariesByNamespace.set(key, []);
-    librariesByNamespace.get(key).push(library);
-  }
-
-  for (const library of model.libraries) {
-    if (library.baseNamespace) namespaceByFolder.set(library.folder, library.baseNamespace);
-    indexNamespace(library.baseNamespace, library);
-    if (namespaceKey(library.namespace || "") !== namespaceKey(library.baseNamespace || "")) {
-      indexNamespace(library.namespace, library);
-    }
-  }
-  for (const [folder, namespace] of namespaceByFolder) {
-    folderByNamespace.set(namespaceKey(namespace), folder);
-    folderByNamespace.set(namespaceKey(defaultNamespace + folder), folder);
-  }
 
   function routeHref(page, params = {}) {
     const query = new URLSearchParams(params).toString();
@@ -162,9 +132,53 @@
     return page + (query.size ? "?" + query : "") + query.toString();
   }
 
-  for (const [address, view] of Object.entries(data.related || {})) {
-    const route = readRoute(new URL(address, publicationUrl));
-    relatedViews.set(relatedKey(route.page, route.params), view);
+  function applySource(source) {
+    const nextModel = window.OTMModel.buildModel(source);
+    for (const index of [parents, folderByNamespace, namespaceByFolder, librariesByNamespace, expanded, collapsed, relatedViews]) {
+      index.clear();
+    }
+    data = source;
+    model = nextModel;
+    for (const [address, view] of Object.entries(data.related || {})) {
+      const route = readRoute(new URL(address, publicationUrl));
+      relatedViews.set(relatedKey(route.page, route.params), view);
+    }
+
+    for (const folder of model.folders) {
+      if (!folder) continue;
+      const index = folder.lastIndexOf("/");
+      const parent = index < 0 ? "" : folder.slice(0, index);
+      if (!parents.has(parent)) parents.set(parent, []);
+      parents.get(parent).push(folder);
+      namespaceByFolder.set(folder, defaultNamespace + folder);
+    }
+    for (const [folder, children] of parents) {
+      children.sort((a, b) => {
+        const ai = rootOrder.indexOf(a);
+        const bi = rootOrder.indexOf(b);
+        if (!folder && (ai >= 0 || bi >= 0)) return (ai < 0 ? rootOrder.length : ai) - (bi < 0 ? rootOrder.length : bi);
+        return byName.compare(fileTail(a), fileTail(b));
+      });
+    }
+
+    function indexNamespace(namespace, library) {
+      if (!namespace) return;
+      const key = namespaceKey(namespace);
+      if (!librariesByNamespace.has(key)) librariesByNamespace.set(key, []);
+      librariesByNamespace.get(key).push(library);
+    }
+
+    for (const library of model.libraries) {
+      if (library.baseNamespace) namespaceByFolder.set(library.folder, library.baseNamespace);
+      indexNamespace(library.baseNamespace, library);
+      if (namespaceKey(library.namespace || "") !== namespaceKey(library.baseNamespace || "")) {
+        indexNamespace(library.namespace, library);
+      }
+    }
+    for (const [folder, namespace] of namespaceByFolder) {
+      folderByNamespace.set(namespaceKey(namespace), folder);
+      folderByNamespace.set(namespaceKey(defaultNamespace + folder), folder);
+    }
   }
 
   function matchingLibrary(params) {
@@ -191,7 +205,7 @@
 
   function matchingFolder(params) {
     const ns = params.get("baseNamespace");
-    return ns ? folderByNamespace.get(namespaceKey(ns)) : "";
+    return ns && ns !== defaultNamespace ? folderByNamespace.get(namespaceKey(ns)) : "";
   }
 
   function localHref(address, context, label, type) {
@@ -424,7 +438,7 @@
       ];
     });
     return tablePanel({
-      title: library ? "Available versions" : folder ? "Namespace entries" : "Namespace catalog",
+      title: library ? "Available versions" : folder ? "Folder entries" : "Model catalog",
       headers: ["Name", "Version", "Status", "Last Modified"],
       rows: [...directoryRows, ...libraryRows],
       className: "catalog-table",
@@ -491,7 +505,7 @@
   }
 
   function unavailable(title) {
-    return message("The local snapshot contains no published " + title + " record for this item.", "notice");
+    return message("The selected source contains no published " + title + " record for this item.", "notice");
   }
 
   function libraryDictionary(library) {
@@ -573,7 +587,7 @@
       ));
     }
     if (!entity.element) {
-      main.append(message("The local snapshot contains the published dictionary entry. Authored entity XML is unavailable.", "notice"));
+      main.append(message("The selected source contains the published dictionary entry. Authored entity XML is unavailable.", "notice"));
       return;
     }
     if (entity.aliasOf) {
@@ -605,10 +619,46 @@
     }
   }
 
+  function schemaDictionary(library) {
+    const schema = library.schema;
+    const xml = library.format === "xsd";
+    const declarations = xml
+      ? [...schema.children].filter((node) => node.hasAttribute("name")).map((node) => ({
+        name: node.getAttribute("name"),
+        type: titleCase(node.localName),
+        description: [...node.children].find((child) => child.localName === "annotation")?.textContent.trim(),
+        content: node,
+      }))
+      : Object.entries(schema.$defs || schema.definitions || { [library.name]: schema }).map(([name, definition]) => ({
+        name,
+        type: definition?.["x-otm-entity"]?.EntityType || definition?.type || "",
+        description: definition?.description,
+        content: definition,
+      }));
+    const rows = declarations.map(({ name, type, description, content }) => {
+      const item = element("details", "schema-entry", element("summary", "", name));
+      item.addEventListener("toggle", () => {
+        if (item.open && item.childElementCount === 1) {
+          const value = xml ? new XMLSerializer().serializeToString(content) : JSON.stringify(content, null, 2);
+          item.append(element("pre", "", element("code", "", value)));
+        }
+      });
+      return [item, Array.isArray(type) ? type.join(", ") : titleCase(type), description];
+    });
+    return tablePanel({
+      title: "Schema declarations",
+      headers: ["Name", "Type", "Description"],
+      rows,
+      className: "dictionary-table",
+      empty: "No named declarations were found in this schema.",
+      filterLabel: "Filter declarations",
+    });
+  }
+
   function libraryInfo(library) {
     const root = library.root;
     const fields = [
-      ["Library name", library.name],
+      [library.schema ? "Schema name" : "Library name", library.name],
       ["Namespace", link(library.namespace || library.baseNamespace, folderHref(library.folder))],
       ["Version", element("span", "version", library.version)],
       ["Description", root && descriptionOf(root)],
@@ -631,13 +681,14 @@
   }
 
   function rawContent(library) {
-    const href = "../" + library.path.split("/").map(encodeURIComponent).join("/");
-    const download = link("Download .otm", href, "action");
+    const type = library.format === "json" ? "application/json" : "application/xml";
+    rawUrl = URL.createObjectURL(new Blob([library.xml], { type }));
+    const download = link("Download file", rawUrl, "action");
     download.download = library.filename;
     const title = element("div", "surface-heading", element("h2", "", library.filename), download);
     const code = element("pre", "raw-content", element("code", "", library.xml));
     code.tabIndex = 0;
-    code.setAttribute("aria-label", "Raw XML");
+    code.setAttribute("aria-label", "Raw content");
     main.append(element("section", "surface", title, code));
   }
 
@@ -671,7 +722,7 @@
       ["Indirect where-used", model.indirectWhereUsed(item), "source"],
     ];
     if (libraryOnly) sections.unshift(["Direct references", model.directUses(item), "target"]);
-    const localScope = message("These references were calculated from the OTM files in the local snapshot.", "notice");
+    const localScope = message("These references were calculated from the OTM files in the selected source.", "notice");
     main.append(localScope);
     for (const [title, references, direction] of sections) {
       main.append(tablePanel({
@@ -699,6 +750,7 @@
   }
 
   function showLibrary(page, library) {
+    const tabs = library.schema ? schemaTabs : libraryTabs;
     const version = element("span", "version", library.version);
     const trail = [...folderTrail(library.folder), [library.name, libraryHref(library)]];
     const namespace = link(library.namespace || library.baseNamespace, folderHref(library.folder));
@@ -706,13 +758,16 @@
     if (library.status) meta.push(status(library.status));
     main.append(
       breadcrumbs(trail),
-      pageHeader(library.name, { kicker: "Library", meta, action: link("All versions", versionsHref(library), "action") }),
-      tabsFor(libraryTabs, page, (tab) => libraryHref(library, tab), "Library views")
+      pageHeader(library.name, { kicker: library.schema ? (library.format === "json" ? "JSON Schema" : "XML Schema") : "Library", meta, action: link("All versions", versionsHref(library), "action") }),
+      tabsFor(tabs, page, (tab) => libraryHref(library, tab), "Library views")
     );
     const published = library.views?.[page] || data.views?.[library.path]?.[page];
-    document.title = library.name + " · " + libraryTabs.get(page) + " · OpenTravel Model Explorer";
+    document.title = library.name + " · " + (tabs.get(page) || "Model") + " · OpenTravel Model Explorer";
     if (page === "libraryRawContent.html") rawContent(library);
-    else if (published) {
+    else if (library.schema) {
+      if (page === "libraryInfo.html") libraryInfo(library);
+      else main.append(schemaDictionary(library));
+    } else if (published) {
       writePublished(published, libraryTabs.get(page), library);
       if (page === "libraryUsage.html" && !published.tables.length) usage(library);
     }
@@ -765,7 +820,7 @@
       breadcrumbs([...folderTrail(folder), [title]]),
       pageHeader(title, { kicker: params.get("type"), description: namespace }),
       tabsFor(entityTabs, page, (tab) => routeHref(tab, params), "Entity views"),
-      message("This entity reference has no unique definition in the offline snapshot.", "notice")
+      message("This entity reference has no unique definition in the selected source.", "notice")
     );
     const candidates = model.entityCandidates(name, namespace, {
       label: params.get("label"), type: params.get("type"),
@@ -803,12 +858,17 @@
     main.append(
       breadcrumbs([]),
       pageHeader("Record unavailable", { action: link("Browse namespaces", folderHref(""), "action") }),
-      message("This address has no matching record in the local snapshot.", "notice")
+      message("This address has no matching record in the selected model source.", "notice")
     );
     return "";
   }
 
   function render() {
+    if (!model) return;
+    if (rawUrl) {
+      URL.revokeObjectURL(rawUrl);
+      rawUrl = undefined;
+    }
     const { page, params } = readRoute(new URL(location.href));
     main.replaceChildren();
     document.title = "OpenTravel Model Explorer";
@@ -829,6 +889,55 @@
     renderTree(folder);
   }
 
+  async function selectSource(load, label, { keepAddress = false, githubAddress } = {}) {
+    loading?.abort();
+    const request = new AbortController();
+    loading = request;
+    sourceStatus.dataset.error = "false";
+    sourceStatus.textContent = "Loading " + label + "…";
+    try {
+      const source = await load(request.signal);
+      if (request.signal.aborted) return;
+      applySource(source);
+      if (!keepAddress) {
+        const url = new URL(location.href);
+        if (url.protocol !== "file:") {
+          if (githubAddress) url.searchParams.set("source", githubAddress);
+          else url.searchParams.delete("source");
+        }
+        url.hash = folderHref("");
+        history.replaceState(null, "", url);
+      }
+      snapshotLabel.textContent = label;
+      snapshotLabel.title = source.revision ? "Git revision " + source.revision : "";
+      const count = source.libraries.length;
+      sourceStatus.textContent = count + (count === 1 ? " file" : " files") + " loaded from " + label + "."
+        + (source.skipped.length ? " " + source.skipped.length + " unreadable." : "");
+      skippedFiles.hidden = !source.skipped.length;
+      skippedFiles.querySelector("ul").replaceChildren(...source.skipped.map((file) => element("li", "", file)));
+      render();
+    } catch (error) {
+      if (request.signal.aborted) return;
+      sourceStatus.dataset.error = "true";
+      sourceStatus.textContent = error.message || "Unable to read the selected model source.";
+    }
+  }
+
+  function selectGitHub(keepAddress = false) {
+    const address = githubUrl.value.trim();
+    return selectSource((signal) => window.ExplorerSources.githubSource(address, signal), "GitHub", { keepAddress, githubAddress: address });
+  }
+
+  sourceForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    selectGitHub();
+  });
+  localFolder.addEventListener("change", () => {
+    const files = [...localFolder.files];
+    localFolder.value = "";
+    if (files.length) selectSource((signal) => window.ExplorerSources.localSource(files, signal), "local folder");
+  });
+
   document.querySelector(".skip-link").addEventListener("click", (event) => {
     event.preventDefault();
     main.focus();
@@ -838,5 +947,13 @@
     main.focus();
     window.scrollTo(0, 0);
   });
-  render();
+  if (window.OTM_DATA) {
+    applySource(window.OTM_DATA);
+    snapshotLabel.textContent = "Local snapshot";
+    render();
+  } else {
+    const address = new URLSearchParams(location.search).get("source");
+    if (address) githubUrl.value = address;
+    selectGitHub(true);
+  }
 })();

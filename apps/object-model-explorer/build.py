@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the offline OpenTravel Model Explorer from a local OTM tree and a view capture."""
+"""Build the offline OpenTravel Model Explorer from a local OTM tree and optional view capture."""
 
 import argparse
 from collections import defaultdict
@@ -15,7 +15,6 @@ import xml.etree.ElementTree as ET
 TOOL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOL_DIR.parent.parent
 DEFAULT_REPOSITORY = REPO_ROOT / 'opentravelmodel.net'
-DEFAULT_CAPTURE = TOOL_DIR / 'published-views.jsonl.gz'
 ROOT_NAMESPACES = ('sigtravel', 'Sandbox', 'OTM', 'M2C')
 NAMESPACE_PREFIX = 'http://www.opentravel.org/'
 PUBLISHED_HOST = 'www.opentravelmodel.net'
@@ -153,7 +152,11 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
     if not data['libraries']:
         raise ValueError(f'No versioned OTM libraries found in {repository}')
     shell = (frontend / 'browse.html').read_bytes()
-    asset_names = ('browser.css', 'browser.js', 'model.js', 'opentravelogo.svg')
+    # Only builds made from an explicitly supplied local snapshot load its generated data.
+    shell = shell.replace(b'<script defer src="sources.js"></script>',
+                          b'<script defer src="model-data.js"></script>\n  <script defer src="sources.js"></script>')
+    shell = shell.replace(b'../../../LICENSE', b'LICENSE.txt').replace(b'../../../NOTICE', b'NOTICE.txt')
+    asset_names = ('browser.css', 'browser.js', 'model.js', 'sources.js', 'opentravelogo.svg')
     assets = {name: (frontend / name).read_bytes() for name in asset_names}
     for name in ('LICENSE', 'NOTICE'):
         assets[f'{name}.txt'] = (REPO_ROOT / name).read_bytes()
@@ -175,9 +178,9 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', type=Path, default=DEFAULT_REPOSITORY)
-    parser.add_argument('--capture', type=Path, default=DEFAULT_CAPTURE)
+    parser.add_argument('--capture', type=Path)
     args = parser.parse_args()
-    if args.capture != DEFAULT_CAPTURE and not args.capture.is_file():
+    if args.capture is not None and not args.capture.is_file():
         parser.error(f'Capture does not exist: {args.capture}')
     data = build(args.repository, read_capture(args.capture))
     print(f'Built {args.repository / "console" / "browse.html"}')

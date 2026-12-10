@@ -82,8 +82,8 @@
     const order = new Intl.Collator('en', {numeric: true});
 
     const libraries = (data.libraries || []).map(record => {
-      const document = parser.parseFromString(record.xml, 'application/xml');
-      const root = document.documentElement?.localName === 'Library' ? document.documentElement : null;
+      const document = record.schema ? null : parser.parseFromString(record.xml, 'application/xml');
+      const root = document?.documentElement?.localName === 'Library' ? document.documentElement : null;
       const folder = record.path.split('/').slice(0, -1).join('/');
       const library = {
         ...record, document, root, folder,
@@ -94,7 +94,7 @@
         imports: new Map(), includes: [], symbols: new Map(), findings: []
       };
       library.key = JSON.stringify([library.baseNamespace || folder, library.filename, library.version]);
-      const filenameFamily = filename(library.path).replace(/_\d+_\d+_\d+(?=\.otm$)/i, '');
+      const filenameFamily = filename(library.path).replace(/_\d+_\d+_\d+(?=(?:_Trim)?\.)/i, '');
       library.versionKey = JSON.stringify([library.baseNamespace || folder, filenameFamily]);
       libraryByPath.set(library.path, library);
       libraryByKey.set(library.key, library);
@@ -103,7 +103,7 @@
       append(librariesByRouteNamespace, routeNamespaceKey(library.namespace), library);
       append(versionGroups, library.versionKey, library);
       folders.add(folder);
-      if (!root) {
+      if (!root && !record.schema) {
         library.findings.push({severity: 'error', source: library.path, message: 'The local file could not be parsed as an OTM Library.'});
       }
       return library;
