@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>OpenTravel Model Explorer</title>
+  <link rel="stylesheet" href="browser.css">
+  <script defer src="model-data.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="browser.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="masthead">
+    <a class="brand" href="#/browse.html">
+      <img class="brand-logo" src="opentravelogo.svg" alt="OpenTravel Alliance" width="265" height="83">
+      <span class="brand-name">Model Explorer</span>
+    </a>
+    <span class="snapshot-label"><span aria-hidden="true"></span>Local snapshot</span>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar">
+      <details class="namespace-menu" open>
+        <summary>Namespaces</summary>
+        <nav id="namespace-tree" class="namespace-tree" aria-label="Namespaces"></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="main" tabindex="-1">
+      <p class="empty">Loading the local model snapshot…</p>
+      <noscript><p>Enable JavaScript to browse the local model snapshot.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

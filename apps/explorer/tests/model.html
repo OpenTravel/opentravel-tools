@@ -1,0 +1,234 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Offline OTM model tests</title>
+<pre id="results"></pre>
+<script src="../frontend/model.js"></script>
+<script>
+  const tests = [];
+  const test = (name, verify) => tests.push([name, verify]);
+  const equal = (actual, expected) => {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+  };
+  const library = (path, namespace, contents) => ({
+    path, namespace, filename: path.split('/').pop(),
+    version: path.match(/_(\d+_\d+_\d+)\.otm/)[1].replaceAll('_', '.'),
+    xml: `<Library xmlns="urn:otm"><Namespace>${namespace}</Namespace>${contents}</Library>`
+  });
+  const alpha = 'Alpha/Alpha_1_0_0.otm';
+  const old = 'Beta/Beta_1_0_0.otm';
+  const latest = 'Beta/Beta_1_1_0.otm';
+  function sample() {
+    return OTMModel.buildModel({
+      folders: ['', 'Alpha', 'Beta', 'Gamma'],
+      libraries: [
+        library(alpha, 'urn:alpha', `
+          <Prefix>a</Prefix>
+          <Import namespace="urn:beta" prefix="b" fileHints="otm://OpenTravel/Beta_1_0_0.otm"/>
+          <Import namespace="urn:outside" prefix="outside"/>
+          <BusinessObject name="Local">
+            <Documentation><Description>Model description</Description></Documentation>
+            <ID><Element name="TheID" type="xsd:string" xmlns:xsd="http://www.w3.org/2001/XMLSchema"/></ID>
+            <Summary><Element name="Matches" type="b:Shared"/><Element name="External" type="outside:Shared"/></Summary>
+            <Query label="Find"><Element name="Loop" type="Local"/></Query>
+          </BusinessObject>
+          <ContextualFacet type="Query" facetOwner="b:Shared_Link" name="Additional"/>
+          <Service name="Booking"><Operation Name="Get"><Request><Element name="Local" type="Local"/></Request></Operation></Service>
+          <Resource name="LocalResource" businessObjectRef="a:Local">
+            <ActionFacet label="Reply" referenceFacet="ID"/>
+            <Action actionId="get"><ActionResponse payloadType="LocalResource_Reply"/></Action>
+          </Resource>
+        `),
+        library(old, 'urn:beta', `
+          <Import namespace="urn:alpha" prefix="a"/>
+          <BusinessObject name="Shared"><Summary><Element name="Back" type="a:Local"/></Summary><Custom label="Link"/></BusinessObject>
+        `),
+        library(latest, 'urn:beta', '<BusinessObject name="Shared"><Custom label="Link"/></BusinessObject>'),
+        library('Gamma/Gamma_1_0_0.otm', 'urn:gamma', '<BusinessObject name="Shared"/>')
+      ],
+      views: {[alpha]: {'libraryValidation.html': {tables: [[
+        [['Validation Source', null, 1, true], ['Message', null, 1, true]],
+        [['Alpha_1_0_0.otm : Local.Summary.Matches', null, 1, false, 'warning'], ['Published warning']],
+        [['LocalResource', null, 1, false, 'error'], ['Published error']]
+      ]]}}}
+    });
+  }
+
+  test('uses the exact hinted version even when other libraries define the same name', () => {
+    const model = sample();
+    const library = model.libraryByPath.get(alpha);
+    const local = library.entityByName.get('Local');
+    equal(model.directUses(local).find(ref => ref.value === 'b:Shared').target.library.path, old);
+    equal(model.directUses(local).find(ref => ref.value === 'outside:Shared').target, null);
+    equal(model.versionsFor(old).map(library => library.path), [latest, old]);
+  });
+
+  test('returns no target for an unhinted ambiguity within the exact namespace', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:alpha', `<Import namespace="urn:beta" prefix="b"/><Simple name="Example" type="b:Shared"/>`),
+      library(old, 'urn:beta', '<Simple name="Shared"/>'),
+      library(latest, 'urn:beta', '<Simple name="Shared"/>')
+    ]});
+    const ref = model.directUses(model.libraryByPath.get(alpha).entityByName.get('Example'))[0];
+    equal([ref.status, ref.target], ['ambiguous', null]);
+  });
+
+  test('uses an exact included library for a local-namespace reference', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:beta', '<Includes>otm://OpenTravel/Beta_1_0_0.otm</Includes><Simple name="Example" type="Shared"/>'),
+      library(old, 'urn:beta', '<Simple name="Shared"/>'),
+      library(latest, 'urn:beta', '<Simple name="Shared"/>')
+    ]});
+    const ref = model.directUses(model.libraryByPath.get(alpha).entityByName.get('Example'))[0];
+    equal(ref.target.library.path, old);
+  });
+
+  test('uses a relative file hint to select between identically named files in the same namespace', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:alpha', '<Import namespace="urn:beta" prefix="b" fileHints="../Beta/Beta_1_0_0.otm"/><Simple name="Example" type="b:Shared"/>'),
+      library(old, 'urn:beta', '<Simple name="Shared"/>'),
+      library('Gamma/Beta_1_0_0.otm', 'urn:beta', '<Simple name="Shared"/>')
+    ]});
+    const ref = model.directUses(model.libraryByPath.get(alpha).entityByName.get('Example'))[0];
+    equal(ref.target.library.path, old);
+  });
+
+  test('indexes service operations and names contextual facets under their actual parents', () => {
+    const model = sample();
+    const library = model.libraryByPath.get(alpha);
+    const lookup = name => library.entityByName.get(name);
+    equal(lookup('Booking_Get').parent.name, 'Booking');
+    equal(lookup('Local_Query_Find').parent.name, 'Local');
+    const nested = lookup('Shared_Link_Additional');
+    equal([nested.parent.name, nested.parent.library.path], ['Shared_Link', old]);
+    equal(lookup('Local').description, 'Model description');
+  });
+
+  test('returns property targets and inbound sources for cyclic references', () => {
+    const model = sample();
+    const local = model.libraryByPath.get(alpha).entityByName.get('Local');
+    const remote = model.libraryByPath.get(old).entityByName.get('Shared');
+    const oldLibrary = model.libraryByPath.get(old);
+    const property = local.element.querySelector('[name="Matches"]');
+    equal(model.resolveReference(local, property.getAttributeNode('type')).id, remote.id);
+    equal(model.whereUsed(remote).some(ref => ref.source.name === 'Local'), true);
+    equal(model.transitiveUses(local).filter(ref => ref.target === remote).length, 1);
+    equal(model.whereUsed(oldLibrary).some(ref => ref.sourceLibrary.path === alpha && ref.attribute === 'Import'), true);
+  });
+
+  test('finds indirect inbound sources once without including direct sources or the original library', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:alpha', '<Import namespace="urn:beta" prefix="b"/>'),
+      library(old, 'urn:beta', '<Import namespace="urn:gamma" prefix="g"/>'),
+      library('Gamma/Gamma_1_0_0.otm', 'urn:gamma', '<Import namespace="urn:alpha" prefix="a"/>')
+    ]});
+    const gamma = model.libraryByPath.get('Gamma/Gamma_1_0_0.otm');
+    equal(model.indirectWhereUsed(gamma).map(ref => [ref.sourceLibrary.path, ref.depth]), [[alpha, 2]]);
+  });
+
+  test('resolves resource action payloads and business-object facet references', () => {
+    const model = sample();
+    const resource = model.libraryByPath.get(alpha).entityByName.get('LocalResource');
+    const refs = model.directUses(resource);
+    equal(refs.find(ref => ref.attribute === 'payloadType').target.name, 'LocalResource_Reply');
+    equal(refs.find(ref => ref.attribute === 'referenceFacet').target.name, 'Local_ID');
+    equal(model.whereUsed(resource.library.entityByName.get('Local')).some(ref => ref.value === 'ID'), true);
+  });
+
+  test('assigns published findings to their exact entity and preserves severity', () => {
+    const model = sample();
+    const library = model.libraryByPath.get(alpha);
+    equal(model.validationFor(library).findings.map(finding => finding.severity), ['warning', 'error']);
+    equal(model.validationFor(library.entityByName.get('Local')).findings.map(finding => finding.message), ['Published warning']);
+    equal(model.validationFor(library.entityByName.get('Booking')).findings, []);
+  });
+
+  test('uses captured entity validation when the matching library view was unavailable', () => {
+    const model = OTMModel.buildModel({
+      libraries: [library(alpha, 'urn:alpha', '<Simple name="Example"/>')],
+      entityViews: {[alpha]: {Example: {'entityValidation.html': {tables: [[
+        [['Validation Source', null, 1, true], ['Message', null, 1, true]],
+        [['Example', null, 1, false, 'warning'], ['Entity-only warning']]
+      ]]}}}}
+    });
+    const indexed = model.libraryByPath.get(alpha);
+    equal(model.validationFor(indexed).available, false);
+    equal(model.validationFor(indexed.entityByName.get('Example')).findings.map(finding => finding.message), ['Entity-only warning']);
+  });
+
+  test('names an unnamed extension point facet from its resolved base facet', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:alpha', '<Import namespace="urn:beta" prefix="b"/><ExtensionPointFacet><Extension extends="b:Shared_Summary"/></ExtensionPointFacet>'),
+      library(old, 'urn:beta', '<BusinessObject name="Shared"><Summary/></BusinessObject>')
+    ]});
+    const facet = model.libraryByPath.get(alpha).entityByName.get('ExtensionPoint_Shared_Summary');
+    equal(facet.element.localName, 'ExtensionPointFacet');
+    equal(model.directUses(facet)[0].target.name, 'Shared_Summary');
+  });
+
+  test('opens an exact published alias and retains metadata for a missing XML declaration', () => {
+    const row = (name, namespace = 'urn:alpha') => [[name, [[name,
+      `https://www.opentravelmodel.net/console/entityDictionary.html?namespace=${namespace}&localName=${name}`]]],
+    ['Business Object'], [`Description of ${name}`]];
+    const model = OTMModel.buildModel({
+      libraries: [library(alpha, 'urn:alpha', '<BusinessObject name="Canonical"><Aliases>Alias</Aliases></BusinessObject>')],
+      views: {[alpha]: {'libraryDictionary.html': {tables: [[
+        [['Name', null, 1, true], ['Type', null, 1, true], ['Description', null, 1, true]],
+        row('Canonical'), row('Alias'), row('PublishedOnly'), row('AnotherNamespace', 'urn:outside')
+      ]]}}}
+    });
+    const indexed = model.libraryByPath.get(alpha);
+    const alias = indexed.entityByName.get('Alias');
+    equal([alias.name, alias.aliasOf.name, alias.element.getAttribute('name')], ['Alias', 'Canonical', 'Canonical']);
+    const onlyPublished = indexed.entityByName.get('PublishedOnly');
+    equal([onlyPublished.type, onlyPublished.description, onlyPublished.element, onlyPublished.publishedOnly],
+      ['BusinessObject', 'Description of PublishedOnly', null, true]);
+    equal(indexed.entityByName.has('AnotherNamespace'), false);
+    equal(model.directUses(onlyPublished), []);
+  });
+
+  test('opens short names from SOAP and contextual facet links using compiler identity rules', () => {
+    const model = sample();
+    equal(model.resolveEntity('Get', 'urn:alpha', null, {type: 'SOAP Operation'}).name, 'Booking_Get');
+    equal(model.resolveEntity('Query_Find', 'urn:alpha', null, {type: 'Contextual Facet'}).name, 'Local_Query_Find');
+    equal(model.resolveEntity('Query_Additional', 'urn:alpha', null, {type: 'Contextual Facet'}).name, 'Shared_Link_Additional');
+    equal(model.resolveEntity('Get', 'urn:beta', null, {type: 'SOAP Operation'}), null);
+  });
+
+  test('keeps equally named operations ambiguous until the route identifies a single library or canonical label', () => {
+    const model = OTMModel.buildModel({libraries: [
+      library(alpha, 'urn:alpha', '<Import namespace="urn:beta" prefix="b" fileHints="otm://OpenTravel/Beta_1_0_0.otm"/>'),
+      library(old, 'urn:beta', '<Service name="First"><Operation Name="Get"/></Service>'),
+      library(latest, 'urn:beta', '<Service name="Second"><Operation Name="Get"/></Service>')
+    ]});
+    const options = {type: 'SOAP Operation'};
+    equal(model.resolveEntity('Get', 'urn:beta', null, options), null);
+    equal(model.entityCandidates('Get', 'urn:beta', options).map(entity => entity.name), ['First_Get', 'Second_Get']);
+    equal(model.resolveEntity('Get', 'urn:beta', model.libraryByPath.get(alpha), options).name, 'First_Get');
+    equal(model.resolveEntity('Get', 'urn:beta', null, {...options, label: 'Second_Get'}).name, 'Second_Get');
+  });
+
+  test('uses the captured facet owner label to identify one of two like-named facets', () => {
+    const model = OTMModel.buildModel({libraries: [library(alpha, 'urn:alpha', `
+      <BusinessObject name="First"><Query label="Find"/></BusinessObject>
+      <BusinessObject name="Second"><Query label="Find"/></BusinessObject>
+      <BusinessObject name="Unrelated"/>
+    `)]});
+    equal(model.resolveEntity('Query_Find', 'urn:alpha', null, {label: 'Second'}).name, 'Second_Query_Find');
+    equal(model.resolveEntity('Query_Find', 'urn:alpha', null, {label: 'Unrelated'}), null);
+  });
+
+  let failed = 0;
+  for (const [name, verify] of tests) {
+    try {
+      verify();
+      results.textContent += `PASS ${name}\n`;
+    } catch (error) {
+      failed++;
+      results.textContent += `FAIL ${name}\n${error.stack}\n`;
+    }
+  }
+  document.body.dataset.testResult = failed ? 'failure' : 'pass';
+  results.textContent += `${tests.length - failed}/${tests.length} passed`;
+</script>
