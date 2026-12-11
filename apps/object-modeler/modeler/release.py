@@ -18,7 +18,7 @@ from .model import (TOOL, XSD, child, children, description, json_bytes, local,
 from .occurrences import configured_bounds, enforce_bounds
 from .publication import (APPINFO, AMPERSAND, Annotation, compatibility_fixtures, documentation,
                           html_file, link, manifest, notes_html, relative, repair_json, stage_output,
-                          xsd_repair)
+                          upgrade_openapi_exports, xsd_repair)
 from .quality import artifact_files, inspect, load_json
 from .review import stage_project
 from .scope import branch_selection, dependency_closure
@@ -336,12 +336,13 @@ def _build_release(workspace, output, label, selected, libraries, compiler, refe
                 extra.append((profile + " APIs", doc))
         index.write_text(index.read_text().replace("</ul></main>", "".join(
             f"<li>{link(title, relative(index, file))}</li>" for title, file in extra) + "</ul></main>"))
+        upgrade_openapi_exports(stage)
         if reference:
             comparison = compare_publications(reference, stage)
             (stage / "comparison.json").write_bytes(json_bytes(comparison))
         else:
             comparison = None
-        quality = inspect(stage)
+        quality = inspect(stage, require_current_openapi=True)
         (stage / "quality.json").write_bytes(json_bytes(quality))
         edition = {"release": label, "selected_libraries": selected,
                    "dependency_libraries": sorted(set(libraries) - set(selected)),

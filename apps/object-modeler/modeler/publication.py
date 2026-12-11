@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from lxml import etree as ET
 
+from .openapi import upgrade as upgrade_openapi
 from .model import (META, XSD, child, children, compare, description, json_bytes, keyed,
                     local, named, parse, references, serialize, text)
 from .quality import artifact_files, inspect, load_json, local_target, mappings
@@ -263,6 +264,20 @@ def repair_json(file, stage, items):
     return repair_count, changes
 
 
+def upgrade_openapi_exports(stage):
+    """Migrate each generated API in staging before publishing any of them."""
+    for file in artifact_files(stage):
+        if file.suffix != ".openapi":
+            continue
+        document = load_json(file)
+        try:
+            changed = upgrade_openapi(document)
+        except ValueError as exc:
+            raise ValueError(f"{file.relative_to(stage)}: {exc}") from exc
+        if changed:
+            file.write_bytes(json_bytes(document))
+
+
 def update_legacy_docs(root, items):
     for doc in root.rglob("*.html"):
         applicable = [item for item in items if doc.parent.name == item.library
@@ -396,7 +411,7 @@ def _compatibility_export(workspace, reference, output):
         fixtures = compatibility_fixtures(stage, notes)
         (stage / "example-manifest.json").write_bytes(json_bytes(fixtures))
         notes_html(stage, notes, fixtures, "Compatibility export of the supplied publication. "
-                   "The original artifacts are retained with scoped annotation and reference repairs.")
+                   "Includes scoped annotation and reference repairs and OpenAPI 3.2.1 descriptions.")
         locations = [(folder, list(folder.glob("*.schema.json")), list(folder.glob("*.xsd")))
                      for folder in [*stage.glob("*/json"), *stage.glob("*/schemas")]]
         documentation(stage, "OpenTravel compatibility candidate", locations)
@@ -414,7 +429,8 @@ def _compatibility_export(workspace, reference, output):
                     targets = ([schema] if schema.is_file() else []) + ([xml_doc] if xml_doc else [])
                     html_file(frame, xsd.stem, "<ul>" + "".join(
                         f"<li>{link(target.name, relative(frame, target))}</li>" for target in targets) + "</ul>")
-        quality = inspect(stage)
+        upgrade_openapi_exports(stage)
+        quality = inspect(stage, require_current_openapi=True)
         (stage / "quality.json").write_bytes(json_bytes(quality))
         details = {"reference_files": len(baseline), "retained_paths": len(baseline),
                    "byte_identical": sum(sha256((stage / key).read_bytes()).hexdigest() == value

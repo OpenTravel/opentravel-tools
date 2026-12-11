@@ -67,7 +67,11 @@ python -m modeler check exports/example-release --independent-xml
 
 Pass `serve --reference /path/to/previous-publication` to enable the compatibility export. It overlays supported annotation edits on that publication. Structural changes require a source publication. Browser exports default to `exports/`. Use `serve --exports /path/to/exports` to choose a different folder.
 
-The checker validates schemas, API specifications, local references, and assigned examples. `check --require-release --review /path/to/review.json` adds the release decision, including a 90/100 overall minimum and reviewer evidence for each manually reviewed area.
+Source publications and compatibility exports write API descriptions as OpenAPI 3.2.1 JSON in the `openapi/` folders. Both the embedded `.defs.openapi` documents and the `.openapi` documents with companion schemas are supported. The companion schemas declare their own JSON Schema dialect. Swagger remains available for consumers of the older format.
+
+Modeler validates OpenAPI 3.2 documents offline against the OpenAPI Initiative's published schema. Embedded Schema Objects use the OpenAPI base dialect. It also checks operation IDs, path parameters, and local references. If an API or a dependency fails validation, Modeler discards the staged export. [OpenAPI specification and schemas](https://spec.openapis.org/oas/)
+
+The checker also validates XML, standalone JSON schemas, and assigned examples. `check --require-release --review /path/to/review.json` adds the release decision, including a 90/100 overall minimum and reviewer evidence for each manually reviewed area.
 
 ## Development checks
 

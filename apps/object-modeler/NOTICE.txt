@@ -2,3 +2,7 @@ OpenTravel Object Modeler
 
 The OpenTravel Object Modeler includes software originally developed by
 inHotel (https://inhotel.io) and contributed to OpenTravel Alliance.
+
+The OpenAPI 3.2 validation schemas in modeler/openapi32 are published by the
+OpenAPI Initiative and licensed under Apache License 2.0.
+https://spec.openapis.org/oas/
