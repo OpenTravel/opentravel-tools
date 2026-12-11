@@ -2,7 +2,8 @@
 
 Tools for editing, validating, publishing, and exploring OpenTravel standards and data models.
 
-- [Launch the OpenTravel Model Explorer](https://opentravel.github.io/opentravel-tools/explorer/) to browse libraries and schemas from GitHub or a local folder. See the [Explorer documentation](apps/object-model-explorer/).
+- [OpenTravel Object Modeler](apps/object-modeler/) edits authoring libraries, reviews changes, and builds publication candidates in a local workspace.
+- [Launch the OpenTravel Object Model Explorer](https://opentravel.github.io/opentravel-tools/explorer/) to browse libraries and schemas from GitHub or a local folder. See the [Explorer documentation](apps/object-model-explorer/).
 
 See the [changelog](CHANGELOG.md) for release notes.
 

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opentravel-object-modeler"
+version = "0.1.0"
+description = "Local OpenTravel object model editing and publication"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["lxml>=5.1,<7", "jsonschema>=4.23,<5", "openapi-spec-validator>=0.7,<0.8"]
+
+[tool.setuptools]
+packages = ["modeler"]
+
+[tool.setuptools.package-data]
+modeler = ["VerifySchemas.java"]
