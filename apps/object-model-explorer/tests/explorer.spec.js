@@ -47,10 +47,17 @@ test("passes the existing model and source adapter checks", async ({ page }) => 
 test("static Pages build loads a release and refresh opens the picker", async ({ page }) => {
   await mockRelease(page);
   await page.goto("http://127.0.0.1:4174/explorer/");
+  await expect(page.locator(".brand-name")).toHaveText("Object Model Explorer");
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeHidden();
   await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
   await page.getByRole("combobox", { name: "Release folder" }).selectOption(release);
+  await expect(page.getByRole("button", { name: "Change model source" })).toBeVisible();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(page.locator(".brand-name")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize(viewport);
   const main = page.getByRole("main");
   await main.getByRole("link", { name: "schemas", exact: true }).click();
   await main.getByRole("link", { name: "Room", exact: true }).click();
