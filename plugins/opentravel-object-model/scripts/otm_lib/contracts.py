@@ -2,9 +2,16 @@
 
 from dataclasses import dataclass
 
+from lxml import etree
+from referencing import Registry, Resource
+from referencing.exceptions import Unresolvable
+from referencing.jsonschema import DRAFT4
+
 from .catalog import pointer_part
 from .sources import Problem, WSDL, XSD, decode_json, qname, xml
 
+
+HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")
 
 SOAP_BINDINGS = {
     "http://schemas.xmlsoap.org/wsdl/soap/": "http://schemas.xmlsoap.org/soap/envelope/",
@@ -42,8 +49,13 @@ class Selection:
 
 def json_target(source, path, location):
     try:
-        return pointer(decode_json(path.read_bytes()), location)
-    except (OSError, KeyError, ValueError, IndexError, TypeError) as exc:
+        document = decode_json(path.read_bytes())
+        if location and not location.startswith("/"):
+            uri = path.as_uri()
+            resource = Resource.from_contents(document, default_specification=DRAFT4)
+            return Registry().with_resource(uri, resource).resolver(uri).lookup("#" + location).contents
+        return pointer(document, location)
+    except (OSError, KeyError, ValueError, IndexError, TypeError, Unresolvable) as exc:
         raise Problem("incomplete", f"Schema or contract target is missing or malformed: {source.relative(path)}#{location}") from exc
 
 
@@ -76,6 +88,9 @@ class Operation:
 def operations(catalog, args):
     selected = catalog.select(args.library)
     results = []
+    unavailable = []
+    requested_method, _, requested_route = args.operation.partition(" ")
+    explicit_route = requested_method.lower() in HTTP_METHODS and requested_route.startswith("/")
     for library in selected:
         if library.format == "rest" and args.binding != "soap" and not args.soap_binding:
             if ".defs." in library.path.name and any(
@@ -84,9 +99,17 @@ def operations(catalog, args):
             ):
                 continue
             for route, path_item in library.root.get("paths", {}).items():
+                if explicit_route and route != requested_route:
+                    continue
                 location = "/paths/" + pointer_part(route)
-                path, location, path_item = reference_object(catalog.source, library.path, location, path_item)
-                for method in ("get", "post", "put", "patch", "delete", "head", "options", "trace"):
+                try:
+                    path, location, path_item = reference_object(catalog.source, library.path, location, path_item)
+                except Problem as exc:
+                    unavailable.append({"path": catalog.source.relative(library.path),
+                                        "location": location, "message": str(exc)})
+                    continue
+                methods = (requested_method.lower(),) if explicit_route else HTTP_METHODS
+                for method in methods:
                     if method in path_item:
                         name = path_item[method].get("operationId") or f"{method.upper()} {route}"
                         results.append(Operation(library, name, "rest", f"{method.upper()} {route}",
@@ -101,7 +124,11 @@ def operations(catalog, args):
                     name = node.get("name")
                     results.append(Operation(library, name, "soap", binding.get("name"), node, binding))
     matches = [item for item in results if args.operation.casefold() in (item.operation.casefold(), item.route.casefold())]
+    catalog.warnings.extend(unavailable)
     if not matches:
+        if unavailable:
+            raise Problem("incomplete", "Missing path-item references prevented complete operation discovery.",
+                          warnings=unavailable)
         abstract = [item.info(catalog.source) for lib in selected if lib.format == "wsdl"
                     for item in catalog.symbols[lib.path]
                     if item.name.casefold() == args.operation.casefold() and args.binding != "rest"]
@@ -115,7 +142,7 @@ def operations(catalog, args):
     return matches[0]
 
 
-def rest_messages(source, operation):
+def rest_messages(source, operation, *, direction=None, status=None):
     path, location, path_item, method = operation.node
     node = path_item[method]
     path_location = location
@@ -131,10 +158,10 @@ def rest_messages(source, operation):
             elif isinstance(value.get("x-xml-schema"), dict) and "$xml-ref" in value["x-xml-schema"]:
                 destination[media] = Selection(origin, xml_ref=value["x-xml-schema"]["$xml-ref"])
 
-    if "requestBody" in node:
+    if direction != "response" and "requestBody" in node:
         origin, at, request = reference_object(source, path, location + "/requestBody", node["requestBody"])
         add_content(requests, origin, at + "/content", request.get("content", {}))
-    if root.get("swagger") == "2.0":
+    if direction != "response" and root.get("swagger") == "2.0":
         parameters = [
             (f"{at}/parameters/{index}", param)
             for obj, at in ((path_item, path_location), (node, location))
@@ -148,9 +175,12 @@ def rest_messages(source, operation):
                         requests[media] = Selection(origin, at + "/schema")
                     elif "xml" in media and param.get("x-xml-schema", {}).get("$ref"):
                         requests[media] = Selection(origin, xml_ref=param["x-xml-schema"]["$ref"])
-    for status, response in node.get("responses", {}).items():
-        origin, at, response = reference_object(source, path, location + "/responses/" + pointer_part(status), response)
-        content = responses[status] = {}
+    candidates = node.get("responses", {}) if direction != "request" else {}
+    for code, response in candidates.items():
+        if direction == "response" and (code != status if status else not code.startswith("2")):
+            continue
+        origin, at, response = reference_object(source, path, location + "/responses/" + pointer_part(code), response)
+        content = responses[code] = {}
         add_content(content, origin, at + "/content", response.get("content", {}))
         if root.get("swagger") == "2.0" and "schema" in response:
             for media in node.get("produces", root.get("produces", [])):
@@ -236,7 +266,7 @@ def schema_selection(source, documents, identity):
     raise Problem("incomplete", f"XSD element {identity} is missing from the WSDL schema closure.")
 
 
-def soap_messages(source, operation):
+def soap_messages(source, operation, *, direction=None, include_headers=True):
     documents = wsdl_documents(source, operation.library)
     binding = operation.binding
     namespace, style = soap_style(binding)
@@ -256,7 +286,9 @@ def soap_messages(source, operation):
         return schema_selection(source, documents, qname(part, part.get("element")))
 
     messages = {}
-    for direction, name in (("request", "input"), ("response", "output")):
+    for message_direction, name in (("request", "input"), ("response", "output")):
+        if direction and direction != message_direction:
+            continue
         declared = port_operation.find(WSDL + name)
         wrapped = operation.node.find(WSDL + name)
         if declared is None or wrapped is None:
@@ -271,7 +303,7 @@ def soap_messages(source, operation):
         if any(part not in parts for part in body_parts):
             raise Problem("incomplete", f"A SOAP Body part is missing from {identity[1]}.")
         headers = []
-        for header in wrapped.findall(tag + "header"):
+        for header in wrapped.findall(tag + "header") if include_headers else ():
             _, definition = wsdl_entry(documents, "message", qname(header, header.get("message")))
             part = next((p for p in definition.findall(WSDL + "part") if p.get("name") == header.get("part")), None)
             if part is None:
@@ -279,7 +311,7 @@ def soap_messages(source, operation):
             if header.get("use") != "literal":
                 raise Problem("unsupported", "Only literal SOAP header parts are supported.")
             headers.append(select_part(part))
-        messages[direction] = {"message": identity[1], "wsdl": source.relative(message_path),
+        messages[message_direction] = {"message": identity[1], "wsdl": source.relative(message_path),
                                "body": [select_part(parts[part]) for part in body_parts], "headers": headers}
     return {"port_type": port.get("name"), "port_type_wsdl": source.relative(port_path),
             "action": action.get("soapAction") if action is not None else None,
@@ -300,13 +332,19 @@ def discover_examples(source, operation, roots):
 
 
 def resolved(source, selection):
-    if selection.xml_ref:
-        return selection.info(source) | {"target": xml_reference(source, selection.path, selection.xml_ref).info(source)}
-    if selection.xml_element:
-        return selection.info(source)
-    node = json_target(source, selection.path, selection.pointer)
-    path, location, _ = reference_object(source, selection.path, selection.pointer, node)
-    return selection.info(source) | {"target": Selection(path, location).info(source)}
+    details = selection.info(source)
+    try:
+        if selection.xml_ref:
+            target = xml_reference(source, selection.path, selection.xml_ref)
+        elif selection.xml_element:
+            return details
+        else:
+            node = json_target(source, selection.path, selection.pointer)
+            path, location, _ = reference_object(source, selection.path, selection.pointer, node)
+            target = Selection(path, location)
+        return details | {"target": target.info(source)}
+    except (Problem, OSError, ValueError, etree.XMLSyntaxError) as exc:
+        return details | {"status": "incomplete", "message": str(exc)}
 
 
 def contract(catalog, args):

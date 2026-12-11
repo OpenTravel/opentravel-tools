@@ -193,6 +193,73 @@ class CliTest(unittest.TestCase):
         result = self.cli("validate", "CreateOrder", *args, code=1)
         self.assertIn("Expected XML root", result["errors"][0]["message"])
 
+    def test_unrelated_references_do_not_block_selected_messages(self):
+        self.rest_fixture()
+        path = self.published / "Offers_2_0_0.openapi"
+        api = json.loads(path.read_text())
+        api["paths"]["/Unrelated"] = {"$ref": "MissingPath.json"}
+        self.write(path, api)
+        release = self.selected_release()
+        self.assertEqual(self.cli("resolve", "POST /Facilities", *release)["status"], "ok")
+        args = (*release, "--direction", "request", "--media-type", "application/json",
+                "--payload", self.write(self.root / "data.json", {"@type": "FacilityID"}))
+        api["paths"]["/Offers"]["post"]["responses"]["422"] = {"$ref": "MissingError.json"}
+        self.write(path, api)
+        self.assertEqual(self.cli("validate", "FindSinglePropertyOffers", *args)["status"], "ok")
+
+    def test_soap_request_does_not_require_response_and_rejects_wrapper_text(self):
+        self.soap_fixture()
+        schema = self.published / "Message.xsd"
+        schema.write_text(schema.read_text().replace('<xs:element name="CreateOrderRS" type="xs:string"/>', ''))
+        body = '<CreateOrderRQ xmlns="urn:orders"><OrderId>1</OrderId></CreateOrderRQ>'
+        payload = self.write(self.root / "order.xml", body)
+        args = ("--publication-root", self.published, "--direction", "request",
+                "--media-type", "text/xml", "--payload", payload)
+        self.assertEqual(self.cli("validate", "CreateOrder", *args)["status"], "ok")
+        self.write(payload, f'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">'
+                            f'<s:Body>stray text{body}</s:Body></s:Envelope>')
+        failure = self.cli("validate", "CreateOrder", *args, code=1)
+        self.assertIn("whitespace", failure["errors"][0]["message"])
+
+    def test_explicit_publication_root_overrides_environment_and_invalid_schema_is_incomplete(self):
+        self.rest_fixture()
+        self.authored_fixture()
+        result = self.cli("search", "FacilityID", "--publication-root", self.published, env={
+            "OTM_AUTHORED_ROOT": str(self.authored),
+        })
+        self.assertEqual(result["source"]["kind"], "published")
+        self.assertTrue(result["matches"])
+        schema = self.published / "Model_4_1_0.schema.json"
+        data = json.loads(schema.read_text())
+        data["definitions"]["FacilityID"]["type"] = "invalid-type"
+        self.write(schema, data)
+        payload = self.write(self.root / "bad-schema.json", {})
+        result = self.cli("validate", "POST /Facilities", *self.selected_release(),
+                          "--direction", "request", "--media-type", "application/json", "--payload", payload,
+                          code=2)
+        self.assertEqual(result["status"], "incomplete")
+
+    def test_draft4_anchors_and_schema_reference_cycles(self):
+        self.rest_fixture()
+        schema = self.published / "Model_4_1_0.schema.json"
+        data = json.loads(schema.read_text())
+        model = data["definitions"]["FacilityID"]
+        model["id"] = "#facility"
+        self.write(schema, data)
+        swagger = self.published / "FacilityResource_1_0_0.swagger"
+        api = json.loads(swagger.read_text())
+        api["paths"]["/Facilities"]["post"]["parameters"][0]["schema"] = {
+            "$ref": "Model_4_1_0.schema.json#facility",
+        }
+        self.write(swagger, api)
+        payload = self.write(self.root / "facility.json", {"@type": "FacilityID"})
+        args = (*self.selected_release(), "--direction", "request", "--media-type", "application/json",
+                "--payload", payload)
+        self.assertEqual(self.cli("validate", "POST /Facilities", *args)["status"], "ok")
+        data["definitions"]["FacilityID"] = {"id": "#facility", "$ref": "#facility"}
+        self.write(schema, data)
+        self.assertEqual(self.cli("validate", "POST /Facilities", *args, code=2)["status"], "incomplete")
+
     def test_no_fallback_to_unrelated_publication(self):
         self.rest_fixture()
         result = self.cli("resolve", "POST /Facilities", "--release", "2020A", code=2, env={

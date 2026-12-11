@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from jsonschema import Draft4Validator
-from jsonschema.exceptions import SchemaError
+from jsonschema.exceptions import SchemaError, UnknownType
 from jsonschema.validators import validator_for
 from lxml import etree
 from referencing import Registry, Resource
@@ -66,6 +66,7 @@ def check_json(source, selection, payload):
         validator_class, specification = dialect
         check_references(Resource.from_contents(scoped.contents, default_specification=specification),
                          scoped.resolver, set(), specification)
+        validator_class.check_schema(scoped.contents)
         validator = validator_class({"$ref": reference}, registry=registry)
         return [
             {"path": "".join("/" + pointer_part(str(key)) for key in error.absolute_path),
@@ -73,13 +74,13 @@ def check_json(source, selection, payload):
              "message": error.message}
             for error in sorted(validator.iter_errors(data), key=lambda error: (tuple(map(str, error.path)), error.message))
         ]
-    except (Unresolvable, SchemaError) as exc:
+    except (Unresolvable, SchemaError, UnknownType, RecursionError) as exc:
         cause = exc
         while cause.__cause__ is not None:
             cause = cause.__cause__
             if isinstance(cause, Problem):
                 raise cause
-        raise Problem("incomplete", f"Could not resolve the selected JSON schema: {exc}") from exc
+        raise Problem("incomplete", f"Could not validate with the selected JSON schema: {exc}") from exc
 
 
 def selected_dialect(source, selection, scoped, registry):
@@ -158,6 +159,9 @@ def check_soap(source, contract, direction, node):
     names = [item.tag for item in elements]
     if names not in ([namespace + "Body"], [namespace + "Header", namespace + "Body"]):
         return scope, [{"path": "/Envelope", "message": "Expected an optional Header followed by exactly one Body."}]
+    for wrapper in [node, *elements]:
+        if (wrapper.text or "").strip() or any((child.tail or "").strip() for child in wrapper):
+            return scope, [{"path": "/Envelope", "message": "SOAP envelope, header, and body wrappers allow only whitespace character data."}]
     body = [part for part in elements[-1] if isinstance(part.tag, str)]
     if any(part.tag == namespace + "Fault" for part in body):
         raise Problem("unsupported", "SOAP fault validation is outside request and response body validation.")
@@ -183,7 +187,7 @@ def validate(catalog, args):
     media = args.media_type.lower()
     meta = operation.info(source) | {"direction": args.direction, "media_type": media}
     if operation.transport == "rest":
-        request, response = rest_messages(source, operation)
+        request, response = rest_messages(source, operation, direction=args.direction, status=args.status)
         if args.direction == "request":
             if args.status:
                 raise Problem("invalid-input", "Choose a status only for a response.")
@@ -214,7 +218,10 @@ def validate(catalog, args):
     except (etree.XMLSyntaxError, ValueError) as exc:
         return meta | {"scope": ["XML parsing"], "errors": [{"path": "/", "message": str(exc)}]}
     if operation.transport == "soap":
-        description = soap_messages(source, operation)
+        description = soap_messages(
+            source, operation, direction=args.direction,
+            include_headers=any(child.tag in {f"{{{ns}}}Header" for ns in SOAP_BINDINGS.values()} for child in root),
+        )
         scopes, errors = check_soap(source, description, args.direction, root)
         message = description["messages"][args.direction]
         meta["schema"] = [part.info(source) for part in message["body"]]

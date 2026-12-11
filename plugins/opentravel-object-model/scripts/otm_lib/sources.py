@@ -160,10 +160,17 @@ class Source:
         release = args.release or os.getenv("OTM_RELEASE")
         # An explicit release selects publication discovery unless the caller asks for authored data.
         contract = args.command in ("resolve", "validate")
-        kind = args.source or ("published" if contract or release or not authored else "authored")
+        if args.source:
+            kind = args.source
+        elif contract or args.release or (args.publication_root and not args.authored_root):
+            kind = "published"
+        elif args.authored_root:
+            kind = "authored"
+        else:
+            kind = "published" if release or not authored else "authored"
         if contract and kind != "published":
             raise Problem("invalid-input", "Contract resolution and validation require a publication.")
-        if kind == "authored" and release:
+        if kind == "authored" and args.release:
             raise Problem("invalid-input", "Use a pinned authored checkout as the authored root. Release labels select publications.")
         # A one-off release selection must not silently reuse an environment root for a different release.
         if args.release and not args.publication_root and args.release != os.getenv("OTM_RELEASE"):
