@@ -1,0 +1,23 @@
+{
+  "name": "opentravel-tools",
+  "interface": {
+    "displayName": "OpenTravel Tools"
+  },
+  "plugins": [
+    {
+      "name": "opentravel-object-model",
+      "source": {
+        "source": "local",
+        "path": "./plugins/opentravel-object-model"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "interface": {
+        "displayName": "OpenTravel Object Model"
+      }
+    }
+  ]
+}
