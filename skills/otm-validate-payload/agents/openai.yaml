@@ -1,0 +1,5 @@
+interface:
+  display_name: "Validate OpenTravel payload"
+  short_description: "Check a JSON, XML, or SOAP payload"
+  icon_small: "../../assets/ota-logo-256x256-white_bg.png"
+  icon_large: "../../assets/ota-logo-white_bg.svg"

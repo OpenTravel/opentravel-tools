@@ -1,0 +1,5 @@
+interface:
+  display_name: "Search OpenTravel"
+  short_description: "Find OTA objects, fields, and operations"
+  icon_small: "../../assets/ota-logo-256x256-white_bg.png"
+  icon_large: "../../assets/ota-logo-white_bg.svg"

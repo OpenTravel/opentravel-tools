@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - 'plugins/opentravel-object-model/**'
+      - 'skills/**'
+      - 'scripts/sync_plugin_skills.py'
       - '.agents/plugins/marketplace.json'
       - '.github/workflows/otm-plugin.yml'
   push:
     branches: [main]
     paths:
       - 'plugins/opentravel-object-model/**'
+      - 'skills/**'
+      - 'scripts/sync_plugin_skills.py'
       - '.agents/plugins/marketplace.json'
       - '.github/workflows/otm-plugin.yml'
 
@@ -29,5 +33,6 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - run: python ../../scripts/sync_plugin_skills.py --check
       - run: python -m pip install -r requirements.txt
       - run: python -B -m unittest discover -s tests

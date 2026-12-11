@@ -6,7 +6,7 @@ Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contra
 
 ### Install individual skills
 
-Choose a project skills directory for your agent.
+Choose a project skills directory for your agent and a definition from the [canonical skills directory](https://github.com/OpenTravel/opentravel-tools/tree/main/skills).
 
 | Coding agent | Project skills directory | Guide |
 | --- | --- | --- |
@@ -18,24 +18,25 @@ Choose a project skills directory for your agent.
 Run this from your project directory. Set `skills_dir` to the directory for your agent. Repeat for each skill you want. The copied directory includes its own CLI, dependencies list, artwork, and notices.
 
 ```sh
-plugin=/absolute/path/to/opentravel-tools/plugins/opentravel-object-model
+repo=/absolute/path/to/opentravel-tools
+plugin="$repo/plugins/opentravel-object-model"
 skills_dir=.claude/skills
 skill=otm-search-model
 destination="$skills_dir/$skill"
 
 mkdir -p "$destination"
-cp -R "$plugin/skills/$skill/." "$destination/"
+cp -R "$repo/skills/$skill/." "$destination/"
 cp -R "$plugin/scripts" "$plugin/assets" "$destination/"
 cp "$plugin/requirements.txt" "$plugin/LICENSE.txt" "$plugin/NOTICE.txt" "$plugin/README.md" "$destination/"
 sed 's|\.\./\.\./assets/|./assets/|g' \
-  "$plugin/skills/$skill/agents/openai.yaml" > "$destination/agents/openai.yaml"
+  "$repo/skills/$skill/agents/openai.yaml" > "$destination/agents/openai.yaml"
 ```
 
 Use your agent's skill picker or mention the skill by name in a prompt. In a hosted session, make the Python environment, model or release artifacts, and any payload files available to that session.
 
 ### Install all four skills as a Codex plugin
 
-Add the OpenTravel Tools checkout as a repo marketplace and install the package.
+This package bundles the four canonical skills selected in [the bundle configuration](https://github.com/OpenTravel/opentravel-tools/blob/main/skills/bundles.json). Add the OpenTravel Tools checkout as a repo marketplace and install the package.
 
 ```sh
 codex plugin marketplace add /absolute/path/to/opentravel-tools
