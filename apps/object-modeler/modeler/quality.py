@@ -170,15 +170,15 @@ def inspect(root, review=None, independent_xml=False, *, require_current_openapi
             if target not in objects:
                 raise ValueError("Missing JSON target")
             resolved = pointer(objects[target], fragment)
+            if target.suffix == ".openapi":
+                if target not in api_roles:
+                    api_roles[target] = {id(node): role for role, node in openapi.nodes(objects[target])}
+                role = api_roles[target].get(id(resolved))
+                if role is not None and role != kind:
+                    raise ValueError(f"Expected an OpenAPI {kind} object, found {role}")
             if kind == "schema":
                 if not isinstance(resolved, (dict, bool)):
                     raise ValueError("Expected a JSON Schema")
-                if target.suffix == ".openapi":
-                    if target not in api_roles:
-                        api_roles[target] = {id(node): role for role, node in openapi.nodes(objects[target])}
-                    role = api_roles[target].get(id(resolved))
-                    if role is not None and role != "schema":
-                        raise ValueError(f"Expected a Schema Object, found {role}")
                 return
 
             error = next(openapi.reference_validator(kind).iter_errors(resolved), None)

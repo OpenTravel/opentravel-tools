@@ -234,7 +234,8 @@ class OpenAPIExportTest(unittest.TestCase):
         file = reference / EMBEDDED_PATH
         baseline = load_json(file)
         for case, diagnostic in (
-            ("wrong response target", "Expected an OpenAPI response object"),
+            ("wrong response target", "Expected an OpenAPI response object, found schema"),
+            ("wrong operation target", "Expected an OpenAPI operation object, found schema"),
             ("missing discriminator target", "#/components/schemas/Missing"),
             ("missing operation target", "#/paths/~1missing/get"),
             ("missing link operation ID", "Link operationId does not identify an operation"),
@@ -242,8 +243,13 @@ class OpenAPIExportTest(unittest.TestCase):
             with self.subTest(case=case):
                 document = deepcopy(baseline)
                 operation = document["paths"]["/rates/{code}"]["get"]
+                document["components"]["schemas"]["Empty"] = {}
                 if case == "wrong response target":
-                    operation["responses"]["200"] = {"$ref": "#/components/schemas/Rate"}
+                    operation["responses"]["200"] = {"$ref": "#/components/schemas/Empty"}
+                elif case == "wrong operation target":
+                    operation["responses"]["200"]["links"] = {
+                        "other": {"operationRef": "#/components/schemas/Empty"},
+                    }
                 elif case == "missing discriminator target":
                     document["components"]["schemas"]["Base"]["discriminator"]["mapping"] = {
                         "missing": "Missing",
