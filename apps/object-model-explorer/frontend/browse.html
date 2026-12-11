@@ -54,8 +54,15 @@
         </div>
         <form id="github-source" hidden>
           <label for="github-url">GitHub URL</label>
-          <input id="github-url" type="url" required placeholder="https://github.com/…">
-          <button class="action" type="submit">Load GitHub source</button>
+          <div class="source-url-field">
+            <input id="github-url" type="url" required placeholder="https://github.com/…">
+            <button class="source-url-submit" type="submit" aria-label="Load GitHub source" title="Load GitHub source">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m22 2-7 20-4-9-9-4 20-7Z M22 2 11 13"/>
+              </svg>
+            </button>
+          </div>
         </form>
         <div id="local-source" hidden>
           <label for="local-folder">Open local folder</label>
