@@ -41,7 +41,7 @@ destination="$skills_dir/$skill"
 mkdir -p "$destination"
 cp -R "$repo/skills/$skill/." "$destination/"
 cp -R "$plugin/scripts" "$plugin/assets" "$destination/"
-cp "$plugin/requirements.txt" "$plugin/LICENSE.txt" "$plugin/NOTICE.txt" "$plugin/README.md" "$destination/"
+cp "$plugin/requirements.txt" "$plugin/README.md" "$destination/"
 sed 's|\.\./\.\./assets/|./assets/|g' \
   "$repo/skills/$skill/agents/openai.yaml" > "$destination/agents/openai.yaml"
 ```

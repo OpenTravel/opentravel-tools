@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the skills directories of plugins from the canonical skill definitions."""
+"""Synchronize standalone skill notices and assemble plugin bundles."""
 
 import argparse
 import json
@@ -17,7 +17,13 @@ def contents(directory):
 
 
 def assembly():
-    bundles = json.loads((ROOT / "skills/bundles.json").read_text())
+    skills = ROOT / "skills"
+    bundles = json.loads((skills / "bundles.json").read_text())
+    package = ROOT / "plugins/opentravel-object-model"
+    attribution = {Path(name): (package / name).read_bytes() for name in ("LICENSE.txt", "NOTICE.txt")}
+    otm_skills = {directory for directory in skills.glob("otm-*") if (directory / "SKILL.md").is_file()}
+    for directory in sorted(otm_skills):
+        yield directory, attribution, False
     for plugin_name, skill_names in bundles.items():
         if not NAME.fullmatch(plugin_name) or len(skill_names) != len(set(skill_names)):
             raise ValueError(f"Invalid bundle in skills/bundles.json: {plugin_name}")
@@ -28,19 +34,21 @@ def assembly():
         for skill_name in skill_names:
             if not NAME.fullmatch(skill_name):
                 raise ValueError(f"Invalid skill name: {skill_name}")
-            canonical = ROOT / "skills" / skill_name
+            canonical = skills / skill_name
             if not (canonical / "SKILL.md").is_file():
                 raise ValueError(f"Missing canonical SKILL.md for {skill_name}")
-            expected.update({Path(skill_name) / path: data
-                             for path, data in contents(canonical).items()})
-        yield plugin / "skills", expected
+            definition = contents(canonical)
+            if canonical in otm_skills:
+                definition.update(attribution)
+            expected.update({Path(skill_name) / path: data for path, data in definition.items()})
+        yield plugin / "skills", expected, True
 
 
 def sync(check):
     dirty = False
-    for directory, expected in list(assembly()):
+    for directory, expected, prune in list(assembly()):
         actual = contents(directory)
-        stale = actual.keys() - expected.keys()
+        stale = actual.keys() - expected.keys() if prune else set()
         changed = {path for path, data in expected.items() if actual.get(path) != data}
         if not (stale or changed):
             continue
@@ -56,12 +64,13 @@ def sync(check):
             destination = directory / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(expected[path])
-        for path in sorted(directory.rglob("*"), reverse=True):
-            if path.is_dir() and not any(path.iterdir()):
-                path.rmdir()
+        if prune:
+            for path in sorted(directory.rglob("*"), reverse=True):
+                if path.is_dir() and not any(path.iterdir()):
+                    path.rmdir()
         print(f"Updated {label}")
     if dirty:
-        print("Run python3 scripts/sync_plugin_skills.py to rebuild the plugin skills.")
+        print("Run python3 scripts/sync_plugin_skills.py to synchronize skill notices and bundles.")
     return int(dirty)
 
 
