@@ -10,7 +10,7 @@ Use the Explorer to read OpenTravel 2.0 libraries and published XML or JSON sche
 | --- | --- |
 | **OpenTravel** | Choose a published OpenTravel 2.0 release from **Release folder**. |
 | **Custom URL** | Paste a public GitHub link to a repository, folder, or model file in **Model URL**, then press Enter or select the paper-plane button (**Load GitHub source**). Use a full commit SHA in the URL when you need to reopen the same revision. |
-| **Local folder** | Use **Open local folder** to select a folder containing `.otm`, `.xsd`, or `.schema.json` files. Extract ZIP archives first. The Explorer reads local files in your browser and keeps them on your device. |
+| **Local folder** | In a browser with folder-picker support, use **Open local folder** to select a folder containing `.otm`, `.xsd`, or `.schema.json` files. Extract ZIP archives first. The Explorer reads local files in your browser and keeps them on your device. |
 
 Use **Change model source** in the toolbar to switch sources. Refreshing the page opens the source picker again.
 
@@ -25,9 +25,13 @@ This walkthrough finds the `RoomStay` declaration in an OpenTravel JSON Schema.
 
 For an XML Schema, open an `.xsd` file from a publication and use the same **Dictionary** and **Raw Content** tabs.
 
+If GitHub rate-limits the release picker, open [the Hospitality schema on GitHub](https://github.com/OpenTravel/opentravel-specifications/blob/main/object-model/OTA2.0/releases/OTA2.0_2020A_ObjectSuite/OpenTravel_2020A_ObjectSuite_Resources/json/Hospitality_2_0_0.schema.json) and use **Download raw file**. Save it in an empty folder, open that folder with **Local folder**, and select **Hospitality** directly. Continue at step 3.
+
 ## Inspect an authored OTM library
 
-Select **Local folder** and open the root of your authored snapshot so the Explorer can find related libraries. You can also load a public GitHub folder with **Custom URL**. To try the steps without a snapshot, save this small example as `Demo_1_0_0.otm` in an empty folder and open that folder.
+If a model is already open, select the two-arrow **Change model source** button in the top-right toolbar. Then choose **Local folder** and open the root of your authored snapshot so the Explorer can find related libraries. You can also load a public GitHub folder with **Custom URL**.
+
+To try the steps without a snapshot, save this example in an empty folder as a plain-text file named `Demo_1_0_0.otm`. Check that your editor kept the `.otm` extension, then open the folder.
 
 ```xml
 <Library xmlns="urn:otm">
@@ -48,7 +52,7 @@ Select **Local folder** and open the root of your authored snapshot so the Explo
 3. Open **Where-Used** on the target entity to see what refers to it. In the example, **Direct where-used** lists **Reservation**. At the library level, **Uses / Where-Used** shows relationships between loaded libraries.
 4. Open **Errors & Warnings** on the entity or library you want to check. In the example, return to **Reservation** to see a warning about the undeclared prefix in `missing:Guest`.
 
-When the source includes captured validation records, the Explorer can show those findings. Otherwise, it reports any findings from its limited **Local checks**, such as duplicate entity names or undeclared reference prefixes. A clean local check does not establish that the model is valid for publication. **Releases**, **Assemblies**, and **History** depend on published records in the selected source.
+For files opened through the regular source picker, **Errors & Warnings** says the selected source has no published validation record and lists any **Local checks** findings, such as duplicate entity names or undeclared reference prefixes. Local checks cover a few common issues. Publication requires its own validation. An [offline snapshot built with captured view data](../README.md#build-an-offline-model-copy) can also show captured validation and records for **Releases**, **Assemblies**, and **History** when available.
 
 ## When a source won't open
 
