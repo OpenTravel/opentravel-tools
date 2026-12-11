@@ -1,0 +1,2 @@
+lxml>=5.1,<7
+jsonschema>=4.23,<5
