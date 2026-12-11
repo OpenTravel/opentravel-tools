@@ -1,5 +1,5 @@
 """Offline inspection and evidence-based publication gates."""
-from collections import Counter
+from collections import Counter, defaultdict
 from importlib.metadata import version as package_version
 import json
 from pathlib import Path
@@ -14,6 +14,7 @@ from openapi_spec_validator import validate as validate_api
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT4
 
+from . import openapi
 from .model import TOOL, XSD, local, parse, parser
 
 JSON_TYPES = {".json", ".swagger", ".openapi"}
@@ -89,13 +90,14 @@ def validate_json_example(path, definition, data, root):
     Draft4Validator({"$ref": reference}, registry=registry).validate(data)
 
 
-def inspect(root, review=None, independent_xml=False):
+def inspect(root, review=None, independent_xml=False, *, require_current_openapi=False):
     """Inspect declared artifact types and record every unresolved local reference."""
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError("Choose a publication directory")
     files = artifact_files(root)
     counts, errors = Counter(), {}
+    dependencies = defaultdict(set)
     categories = ("XML parsing", "XSD compilation", "JSON parsing", "JSON metaschema",
                   "API conformance", "Local references", "Designated examples")
     if independent_xml:
@@ -138,10 +140,23 @@ def inspect(root, review=None, independent_xml=False):
                 counts["Local references"] += 1
                 try:
                     target, _ = local_target(root, file, value)
+                    if target is not None:
+                        dependencies[file].add(target)
                     if target is None or target not in xml:
                         raise ValueError(value)
                 except ValueError as exc:
                     fail("Local references", file, exc)
+
+    current_apis = set()
+
+    def retrieve_api_resource(uri):
+        parts = urlsplit(uri)
+        if parts.scheme != "file" or parts.netloc:
+            raise ValueError(f"Remote reference has no offline resolution: {uri}")
+        path = Path(unquote(parts.path)).resolve()
+        if path not in objects:
+            raise ValueError(f"Reference is outside the package or has no JSON target: {uri}")
+        return objects[path]
 
     for file, document in objects.items():
         if file.name.endswith(".schema.json"):
@@ -153,26 +168,43 @@ def inspect(root, review=None, independent_xml=False):
         if file.suffix in {".swagger", ".openapi"}:
             counts["API conformance"] += 1
             expected = "swagger" if file.suffix == ".swagger" else "openapi"
-            if not isinstance(document, dict) or any(key not in document for key in
-                                                     (expected, "info", "paths")):
+            version = document.get(expected) if isinstance(document, dict) else None
+            if file.suffix == ".openapi" and require_current_openapi and version != openapi.VERSION:
+                fail("API conformance", file, f"Expected OpenAPI {openapi.VERSION}, got {version!r}")
+            if file.suffix == ".openapi" and isinstance(version, str) and version.startswith("3.2."):
+                current_apis.add(file)
+                try:
+                    openapi.validate(document, file.as_uri(), retrieve_api_resource)
+                except Exception as exc:
+                    fail("API conformance", file, exc)
+            elif not isinstance(document, dict) or any(key not in document for key in
+                                                       (expected, "info", "paths")):
                 fail("API conformance", file, "Expected API version, info and paths")
-        # User data in examples can legitimately contain literal keys named $ref.
         if not (file.name.endswith(".schema.json") or file.suffix in {".openapi", ".swagger"}):
             continue
-        xml_extensions = {id(node["x-xml-schema"]) for node in mappings(document)
-                          if isinstance(node.get("x-xml-schema"), dict)}
-        for node in mappings(document):
-            for key in {"$ref", "$xml-ref"} & node.keys():
+        is_current_api = file in current_apis
+        nodes = ([node for _, node in openapi.nodes(document)] if is_current_api
+                 else list(mappings(document)))
+        xml_extensions = [node["x-xml-schema"] for node in nodes
+                          if isinstance(node.get("x-xml-schema"), dict)]
+        xml_ids = {id(node) for node in xml_extensions}
+        if is_current_api:
+            nodes.extend(xml_extensions)
+        for node in nodes:
+            for key in {"$ref", "$xml-ref", "$dynamicRef"} & node.keys():
                 ref = node[key]
                 counts["Local references"] += 1
                 try:
                     target, fragment = local_target(root, file, ref)
                     if target is None:
                         raise ValueError(f"Remote reference has no offline resolution: {ref}")
-                    if key == "$ref" and id(node) not in xml_extensions:
+                    dependencies[file].add(target)
+                    if key != "$xml-ref" and id(node) not in xml_ids:
                         if target not in objects:
                             raise ValueError("Missing JSON target")
-                        pointer(objects[target], fragment)
+                        resolved = pointer(objects[target], fragment)
+                        if is_current_api and not isinstance(resolved, (dict, bool)):
+                            raise ValueError("Expected an API object or JSON Schema")
                     elif target not in xml:
                         raise ValueError("Missing XML target")
                     elif fragment:
@@ -181,16 +213,32 @@ def inspect(root, review=None, independent_xml=False):
                         types = xml[target].findall(f"{{{XSD}}}complexType")
                         if not any(n.get("name") == expected_name for n in [*declarations, *types]):
                             raise ValueError(f"No global XML declaration for {ref}")
-                except (ValueError, KeyError, IndexError, TypeError) as exc:
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
                     fail("Local references", file, f"{ref} ({exc})")
 
     if not errors.get("Local references"):
         for file, document in objects.items():
-            if file.suffix in {".swagger", ".openapi"}:
+            if file.suffix in {".swagger", ".openapi"} and file not in current_apis:
                 try:
                     validate_api(document, base_uri=file.as_uri())
                 except Exception as exc:
                     fail("API conformance", file, exc)
+
+    if require_current_openapi:
+        pending = [file for file in files if file.suffix == ".openapi"]
+        required_files = set()
+        while pending:
+            file = pending.pop()
+            if file not in required_files:
+                required_files.add(file)
+                pending.extend(dependencies[file] - required_files)
+        required_names = {file.relative_to(root).as_posix() for file in required_files}
+        for category, findings in errors.items():
+            for finding in findings:
+                if finding["file"] in required_names:
+                    message = finding["message"].splitlines()[0]
+                    raise ValueError(f'OpenAPI {openapi.VERSION} export failed: {finding["file"]} '
+                                     f'({category}): {message}')
 
     fixtures = root / "example-manifest.json"
     fixture_list = objects.get(fixtures, [])
