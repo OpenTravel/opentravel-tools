@@ -16,7 +16,7 @@ from .model import (NCNAME, TOOL, compare, json_bytes, local, member, named,
 from .publication import compatibility_export
 from .review import patch
 from .release import DEFAULT_COMPILER, build_release
-from .scope import branch_selection, dependency_closure, profile
+from .scope import profile
 
 DIST = TOOL / "dist"
 STATIC_FILE = re.compile(r"/(?:assets/[A-Za-z0-9_.-]+|LICENSE\.txt|NOTICE\.txt|CHANGELOG\.md)")
@@ -92,6 +92,12 @@ def new_member_xml(root, kind, name):
     return ET.tostring(node, encoding="unicode")
 
 
+def member_payload(root, entity, digest):
+    node = member(root, entity)
+    return {"tree": render_tree(node), "xml": ET.tostring(node, encoding="unicode", with_tail=False),
+            "digest": digest}
+
+
 def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEFAULT_COMPILER,
           exports=TOOL / "exports"):
     if not (DIST / "index.html").is_file():
@@ -113,7 +119,7 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
             limits = ()
             compare_to = None
             if branches:
-                primary = branch_selection(workspace, branches, data.get("history", False))
+                primary = ()
                 label = data.get("label") or "branch"
             elif configured:
                 primary = configured["libraries"]
@@ -125,9 +131,10 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                     compare_to = reference
             else:
                 raise ValueError("Enter a model branch or configure a publication profile")
-            libraries, _ = dependency_closure(workspace, primary)
-            result, _, excluded = build_release(workspace, path, label, primary, libraries, compiler,
-                                                compare_to, options, overview, limits)
+            result, _, excluded = build_release(
+                workspace, path, label, primary, None, compiler, compare_to, options, overview, limits,
+                branches=branches, include_history=data.get("history", False),
+            )
             result["excluded_local_edits"] = excluded
         elif mode == "native":
             result = compile_preview(workspace, [(data["library"], data["entity"])], path)
@@ -176,15 +183,14 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                 elif request.path == "/api/library":
                     key = args["library"]
                     root, digest = workspace.snapshot(key)
+                    entity = args.get("entity")
                     self.reply({"library": workspace.metadata(key, root), "digest": digest,
-                                "imports": [dict(node.attrib) for node in root.findall("{*}Import")]})
+                                "imports": [dict(node.attrib) for node in root.findall("{*}Import")],
+                                "item": member_payload(root, entity, digest) if entity else None})
                 elif request.path == "/api/member":
                     key, entity = args["library"], args["entity"]
                     root, digest = workspace.snapshot(key)
-                    node = member(root, entity)
-                    self.reply({"tree": render_tree(node),
-                                "xml": ET.tostring(node, encoding="unicode", with_tail=False),
-                                "digest": digest})
+                    self.reply(member_payload(root, entity, digest))
                 elif request.path == "/api/template":
                     self.reply({"xml": new_member_xml(workspace.read(args["library"]),
                                                         args["kind"], args["name"])})
@@ -193,7 +199,7 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                 elif request.path == "/api/notes":
                     self.reply(workspace.notes())
                 elif request.path == "/api/review.patch":
-                    self.send_bytes(patch(workspace).encode(), "text/plain; charset=utf-8", attachment=True)
+                    self.send_bytes(patch(workspace), "text/plain; charset=utf-8", attachment=True)
                 elif request.path == "/api/changes":
                     result = []
                     for key in workspace.edited():

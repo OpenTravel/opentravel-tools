@@ -351,8 +351,11 @@ class Preview:
 def compile_preview(workspace, selections, output):
     if not selections:
         raise ValueError("Select at least one library and member")
-    if Path(output).resolve().is_relative_to(workspace.source):
-        raise ValueError("Choose an output directory outside the source")
+    with workspace.export_snapshot(output) as inputs:
+        return _compile_preview(inputs, selections, output)
+
+
+def _compile_preview(workspace, selections, output):
     compiler = Preview(workspace)
     for library, name in selections:
         compiler.add(library, name)

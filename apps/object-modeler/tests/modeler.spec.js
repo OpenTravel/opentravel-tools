@@ -27,8 +27,14 @@ test("opens the branded workspace at desktop and mobile sizes", async ({ page, r
 
   await page.setViewportSize({ width: 390, height: 844 });
   await select(page, "ExampleLibrary 1.0.0").click();
+  const selectedLibrary = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/library" && url.searchParams.get("entity") === "CoreObject:SampleObject";
+  });
   await select(page, "SampleObject").click();
   await expect(page.getByRole("heading", { name: "SampleObject", exact: true })).toBeVisible();
+  const selected = await (await selectedLibrary).json();
+  expect(selected.item.digest).toBe(selected.digest);
   const overflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflows).toBe(false);
 });

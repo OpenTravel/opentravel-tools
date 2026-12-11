@@ -7,7 +7,8 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 import re
-from tempfile import NamedTemporaryFile
+from shutil import copyfile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import RLock
 from urllib.parse import urlsplit
 
@@ -245,16 +246,40 @@ class Workspace:
     def digest(self, key):
         return sha256(self.data(key)).hexdigest()
 
+    @staticmethod
+    def library_paths(root):
+        return {p.relative_to(root).as_posix() for p in root.rglob("*.otm")
+                if p.is_file() and not p.is_symlink()}
+
     def edited(self):
-        return sorted(p.relative_to(self.work).as_posix() for p in self.work.rglob("*.otm")
-                      if p.is_file() and not p.is_symlink())
+        return sorted(self.library_paths(self.work))
 
     def catalog(self):
         if self._catalog is None:
-            keys = {p.relative_to(self.source).as_posix() for p in self.source.rglob("*.otm")
-                    if p.is_file() and not p.is_symlink()}
-            self._catalog = [self.metadata(key) for key in sorted(keys.union(self.edited()))]
+            keys = self.library_paths(self.source) | self.library_paths(self.work)
+            self._catalog = [self.metadata(key) for key in sorted(keys)]
         return self._catalog
+
+    @contextmanager
+    def export_snapshot(self, output):
+        """Capture consistent export inputs while allowing further edits during compilation."""
+        if Path(output).resolve().is_relative_to(self.source):
+            raise ValueError("Choose an output directory outside the source")
+        with TemporaryDirectory(prefix="modeler-input-") as directory:
+            root = Path(directory)
+            source, draft = root / "source", root / "draft"
+            source.mkdir()
+            draft.mkdir()
+            with self.editing():
+                for origin, target in ((self.source, source), (self.work, draft)):
+                    for key in self.library_paths(origin):
+                        path = target / key
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        copyfile(self.get_path(origin, key), path)
+                    notes = origin / "modeler-changes.json"
+                    if notes.is_file():
+                        copyfile(notes, target / notes.name)
+            yield Workspace(source, draft, self.schemas)
 
     def metadata(self, key, root=None):
         if root is None:

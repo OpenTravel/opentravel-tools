@@ -13,7 +13,7 @@ from .quality import inspect, load_json
 from .review import compare_inputs, patch, stage_project, prepare_pr
 from .server import serve
 from .release import DEFAULT_COMPILER, build_release, compare_publications
-from .scope import branch_selection, dependency_closure, profile
+from .scope import profile
 
 
 def emit(data, output=None):
@@ -119,7 +119,7 @@ def main():
             overview = None
             limits = ()
             if args.branch:
-                primary = branch_selection(workspace, args.branch, args.include_history)
+                primary = ()
                 label = args.label or "branch"
             else:
                 requested = profile(args.profile)
@@ -129,10 +129,10 @@ def main():
                 limits = requested.get("explicit_occurrence_limits", ())
                 if label == requested["id"]:
                     overview = overview_source(args.profile, requested)
-            libraries, _ = dependency_closure(workspace, primary)
-            result, comparison, excluded = build_release(workspace, args.output, label, primary,
-                                                         libraries, args.compiler_lib, args.reference,
-                                                         options, overview, limits)
+            result, comparison, excluded = build_release(
+                workspace, args.output, label, primary, None, args.compiler_lib, args.reference,
+                options, overview, limits, branches=args.branch, include_history=args.include_history,
+            )
             emit({"output": str(args.output.resolve()), "checks": result["checks"],
                   "release_gate": result["release_gate"], "comparison": comparison,
                   "excluded_local_edits": excluded})
@@ -143,9 +143,9 @@ def main():
         elif args.command == "patch":
             content = patch(workspace)
             if args.output:
-                args.output.write_text(content)
+                args.output.write_bytes(content)
             else:
-                sys.stdout.write(content)
+                sys.stdout.buffer.write(content)
         elif args.command == "stage-project":
             stage_project(workspace, args.output, args.libraries)
             print(args.output.resolve() / "model.otp")

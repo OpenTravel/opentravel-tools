@@ -21,6 +21,7 @@ from .publication import (APPINFO, AMPERSAND, Annotation, compatibility_fixtures
                           xsd_repair)
 from .quality import artifact_files, inspect, load_json
 from .review import stage_project
+from .scope import branch_selection, dependency_closure
 
 DEFAULT_COMPILER = TOOL / ".cache/legacy/schema-compiler-cli/target"
 ENGINE = "org.opentravel.schemacompiler.cli.Main"
@@ -249,11 +250,22 @@ def version_chart(stage, workspace, selected, libraries):
 
 
 def build_release(workspace, output, label, selected, libraries, compiler, reference=None,
-                  compiler_options=None, overview=None, explicit_occurrence_limits=()):
+                  compiler_options=None, overview=None, explicit_occurrence_limits=(),
+                  *, branches=(), include_history=False):
+    with workspace.export_snapshot(output) as inputs:
+        if branches:
+            selected = branch_selection(inputs, branches, include_history)
+        else:
+            selected = list(selected)
+        libraries = libraries if libraries is not None else dependency_closure(inputs, selected)[0]
+        return _build_release(inputs, output, label, selected, libraries, compiler, reference,
+                              compiler_options, overview, explicit_occurrence_limits)
+
+
+def _build_release(workspace, output, label, selected, libraries, compiler, reference,
+                   compiler_options, overview, explicit_occurrence_limits):
     if not re.fullmatch(r"[\w.-]+", label):
         raise ValueError("Use a file-safe release identifier such as 2026A")
-    if Path(output).resolve().is_relative_to(workspace.source):
-        raise ValueError("Choose an output directory outside the source")
     jars = compiler_jars(compiler)
     options = compiler_options or {}
     option_keys = {"service_endpoint": "-s", "resource_base_url": "-p", "example_context": "-C"}

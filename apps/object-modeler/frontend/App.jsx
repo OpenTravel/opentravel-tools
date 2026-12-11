@@ -66,10 +66,8 @@ export default function App() {
     const signal = controller.signal;
     setLoadingSelection(true);
     try {
-      const [details, item] = await Promise.all([
-        api("library", { query: { library }, signal }),
-        entity ? api("member", { query: { library, entity: memberId(entity) }, signal }) : null,
-      ]);
+      const query = entity ? { library, entity: memberId(entity) } : { library };
+      const { item, ...details } = await api("library", { query, signal });
       if (signal.aborted) return;
       setSelection({ library: details.library, details, item, entity });
       setPath(keepPath && editorNode(item, activePath) !== item?.tree ? activePath : []);

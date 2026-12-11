@@ -354,9 +354,14 @@ def compatibility_fixtures(root, notes):
 
 
 def compatibility_export(workspace, reference, output):
+    with workspace.export_snapshot(output) as inputs:
+        return _compatibility_export(inputs, reference, output)
+
+
+def _compatibility_export(workspace, reference, output):
     reference = Path(reference).resolve()
     output = Path(output).resolve()
-    if not reference.is_dir() or output.is_relative_to(reference) or output.is_relative_to(workspace.source):
+    if not reference.is_dir() or output.is_relative_to(reference):
         raise ValueError("Choose an existing candidate and a separate output directory")
     edits = annotations(workspace)
     baseline = {p.relative_to(reference).as_posix(): sha256(p.read_bytes()).hexdigest()

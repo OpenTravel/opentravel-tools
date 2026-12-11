@@ -1,5 +1,6 @@
 """Review a model change and package it for a version-controlled project."""
-from difflib import unified_diff
+from difflib import diff_bytes, unified_diff
+from io import BytesIO
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
@@ -69,8 +70,9 @@ def patch(workspace):
     for key in keys:
         before = workspace.source / key
         after = workspace.work / key
-        left = before.read_text().splitlines(keepends=True) if before.is_file() else []
-        right = after.read_text().splitlines(keepends=True)
+        exists = before.is_file()
+        left = BytesIO(before.read_bytes()).readlines() if exists else []
+        right = BytesIO(after.read_bytes()).readlines()
         if left == right:
             continue
         def git_path(prefix):
@@ -78,13 +80,13 @@ def patch(workspace):
             if re.search(r'\s|["\\]', value):
                 return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t") + '"'
             return value
-        first, second = git_path("a"), git_path("b")
-        pieces.append(f"diff --git {first} {second}\n")
-        if not before.is_file():
-            pieces.append("new file mode 100644\n")
-        for line in unified_diff(left, right, first if before.is_file() else "/dev/null", second):
-            pieces.append(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n")
-    return "".join(pieces)
+        first, second = git_path("a").encode(), git_path("b").encode()
+        pieces.append(b"diff --git " + first + b" " + second + b"\n")
+        if not exists:
+            pieces.append(b"new file mode 100644\n")
+        for line in diff_bytes(unified_diff, left, right, first if exists else b"/dev/null", second):
+            pieces.append(line if line.endswith(b"\n") else line + b"\n\\ No newline at end of file\n")
+    return b"".join(pieces)
 
 
 def stage_project(workspace, output, selected):
@@ -121,5 +123,5 @@ def prepare_pr(workspace, output):
             rows.extend(["", "`" + example["name"] + "`", "", "```json",
                          json_bytes(example["value"]).decode().strip(), "```"])
     with stage_output(output) as stage:
-        (stage / "review.patch").write_text(changes, encoding="utf-8")
+        (stage / "review.patch").write_bytes(changes)
         (stage / "pr-body.md").write_text("\n".join(rows).rstrip() + "\n", encoding="utf-8")
