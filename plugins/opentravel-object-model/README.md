@@ -1,25 +1,60 @@
 # OpenTravel Object Model plugin
 
-Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contracts, and validate payloads. The plugin includes a read-only local CLI and four Codex skills.
+Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contracts, and validate payloads. OpenTravel Object Model includes four portable [Agent Skills](https://agentskills.io/specification) and a read-only Python CLI. Use them with Claude Code, Codex, GitHub Copilot, Cursor, or another compatible coding agent that can run the CLI in its working environment.
 
 ## Install
 
-From a checkout of OpenTravel Tools, add the repo marketplace, then install the plugin.
+### Install individual skills
+
+Choose a project skills directory for your agent.
+
+| Coding agent | Project skills directory | Guide |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/` | [Claude Code skills](https://code.claude.com/docs/en/skills) |
+| Codex | `.agents/skills/` | [Codex skills](https://developers.openai.com/codex/skills) |
+| GitHub Copilot | `.github/skills/` | [Copilot agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) |
+| Cursor | `.cursor/skills/` | [Cursor skills](https://cursor.com/docs/context/skills) |
+
+Run this from your project directory. Set `skills_dir` to the directory for your agent. Repeat for each skill you want. The copied directory includes its own CLI, dependencies list, artwork, and notices.
+
+```sh
+plugin=/absolute/path/to/opentravel-tools/plugins/opentravel-object-model
+skills_dir=.claude/skills
+skill=otm-search-model
+destination="$skills_dir/$skill"
+
+mkdir -p "$destination"
+cp -R "$plugin/skills/$skill/." "$destination/"
+cp -R "$plugin/scripts" "$plugin/assets" "$destination/"
+cp "$plugin/requirements.txt" "$plugin/LICENSE.txt" "$plugin/NOTICE.txt" "$plugin/README.md" "$destination/"
+sed 's|\.\./\.\./assets/|./assets/|g' \
+  "$plugin/skills/$skill/agents/openai.yaml" > "$destination/agents/openai.yaml"
+```
+
+Use your agent's skill picker or mention the skill by name in a prompt. In a hosted session, make the Python environment, model or release artifacts, and any payload files available to that session.
+
+### Install all four skills as a Codex plugin
+
+Add the OpenTravel Tools checkout as a repo marketplace and install the package.
 
 ```sh
 codex plugin marketplace add /absolute/path/to/opentravel-tools
 codex plugin add opentravel-object-model@opentravel-tools
 ```
 
-In Codex desktop, you can also select **OpenTravel Tools** in the Plugins Directory. Start a new chat after installing. The CLI needs Python 3.11 or later. Use the Python environment that installed the dependencies when running it.
+In Codex desktop, you can also select **OpenTravel Tools** in the Plugins Directory. Start a new chat after installing.
+
+## Run the CLI
+
+The CLI needs Python 3.11 or later. Set `tool_root` to the plugin directory or to the directory of an installed individual skill. Install the dependencies in the Python environment your agent will use.
 
 ```sh
-plugin=/absolute/path/to/opentravel-tools/plugins/opentravel-object-model
-python3 -m pip install -r "$plugin/requirements.txt"
-otm() { python3 -B "$plugin/scripts/otm.py" "$@"; }
+tool_root=/absolute/path/to/opentravel-tools/plugins/opentravel-object-model
+python3 -m pip install -r "$tool_root/requirements.txt"
+otm() { python3 -B "$tool_root/scripts/otm.py" "$@"; }
 ```
 
-The Marketplace package includes the shared CLI. It can run from any working directory. In a separately exported skill, use the copies of `scripts/` and `requirements.txt` beside its `SKILL.md`.
+Use GitHub CLI (`gh`) for the optional public release download. The CLI can also read model and publication folders that you supply locally.
 
 ## Choose sources
 
@@ -75,7 +110,7 @@ otm validate CreateOrder --release 2026A --publication-root /path/to/services \
   --media-type text/xml --payload order.xml
 ```
 
-For an export with malformed XSD annotations, use Modeler to prepare and check a separate publication candidate, then point the plugin at that candidate and record its provenance. The plugin reports invalid or missing schema artifacts as incomplete and keeps source files intact. Some compiler-provided samples contain payload errors or use a named wrapper. Test the actual operation's selected wire schema. [Modeler publication guide](../../apps/object-modeler/README.md#export-and-validate)
+For an export with malformed XSD annotations, use Modeler to prepare and check a separate publication candidate, then point the plugin at that candidate and record its provenance. The plugin reports invalid or missing schema artifacts as incomplete and keeps source files intact. Some compiler-provided samples contain payload errors or use a named wrapper. Test the actual operation's selected wire schema. [Modeler publication guide](https://github.com/OpenTravel/opentravel-tools/blob/main/apps/object-modeler/README.md#export-and-validate)
 
 Use `--status` for a particular HTTP response. Supported checks include standalone JSON Schemas, Swagger 2 and OpenAPI operation schemas as described by the tool, XSD roots, and WSDL 1.1 document/literal SOAP envelopes or bare XML bodies. The result identifies which SOAP layers were checked. Business rules, transport, WS-Security, and SOAP faults are outside these checks. CLI exit status is `0` for success, `1` for invalid payloads, and `2` for incomplete, unsupported, or ambiguous inputs and other command errors.
 
@@ -90,6 +125,6 @@ Use `--status` for a particular HTTP response. Supported checks include standalo
 
 ## Artwork and standalone distributions
 
-The plugin uses `assets/ota-logo-white_bg.svg` as its vector logo and carries 256, 512, and 1024 px PNG alternatives. Choose the PNG size requested by the destination registry. When exporting an individual skill, copy its folder and include the shared `scripts/`, `requirements.txt`, `LICENSE.txt`, this README, and the artwork in the exported skill's `assets/`. Set that skill's `agents/openai.yaml` icon paths to `./assets/`. The installed plugin and separately exported skills use the same source artwork.
+The plugin and standalone skills share the vector logo and the 256, 512, and 1024 px PNG alternatives under `assets/`. Use the PNG size requested by the destination registry.
 
-Run the synthetic CI fixtures with `python3 -B -m unittest discover -s tests` from the plugin directory. The local snapshots and OpenTravel publications are supplied separately from the plugin package. See [the tooling license](LICENSE.txt).
+Run the synthetic CI fixtures with `python3 -B -m unittest discover -s tests` from the plugin directory. The local snapshots and OpenTravel publications are supplied separately from the plugin package. See the [tooling license](LICENSE.txt) and [attribution notice](NOTICE.txt).
