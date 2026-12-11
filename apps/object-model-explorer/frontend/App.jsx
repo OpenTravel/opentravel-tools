@@ -10,51 +10,66 @@ import logo from "./opentravelogo.svg";
 
 const appTitle = "OpenTravel Model Explorer";
 
+const landing = { kind: "landing" };
+const offlineSnapshot = { kind: "offline" };
+
+function linkedSource(url) {
+  const release = url.searchParams.get("release");
+  const address = url.searchParams.get("source");
+  if (release) return { kind: "opentravel", value: release };
+  if (address) return { kind: "custom", value: address };
+  return null;
+}
+
+function sameSource(first, second) {
+  return first?.kind === second?.kind && first?.value === second?.value;
+}
+
 function initialPage() {
   const url = new URL(location.href);
   const [navigation] = performance.getEntriesByType("navigation");
   const reload = navigation?.type === "reload";
-  return {
-    href: url.href, reload,
-    embedded: reload ? undefined : globalThis.OTM_DATA,
-    release: reload ? null : url.searchParams.get("release"),
-    source: reload ? null : url.searchParams.get("source"),
-  };
+  const embedded = globalThis.OTM_DATA;
+  const source = reload ? landing : embedded ? offlineSnapshot : linkedSource(url) || landing;
+  return { href: url.href, reload, embedded, source };
 }
 
-function sourceLocation({ githubAddress, release, hash = routeHref(explorePage) }) {
+function sourceLocation(source, { hash = routeHref(explorePage), push = false } = {}) {
   const url = new URL(location.href);
   if (url.protocol !== "file:") {
     url.searchParams.delete("source");
     url.searchParams.delete("release");
-    if (githubAddress) url.searchParams.set("source", githubAddress);
-    if (release) url.searchParams.set("release", release);
+    if (source.kind === "custom") url.searchParams.set("source", source.value);
+    if (source.kind === "opentravel") url.searchParams.set("release", source.value);
   }
   url.hash = hash;
-  history.replaceState(null, "", url);
+  history[push ? "pushState" : "replaceState"]({ explorerSource: source }, "", url);
   return url.href;
 }
 
-function modelSource(data, label, id) {
-  return { data, catalog: createCatalog(data, buildModel(data)), label, id };
+function modelSource(data, label, id, source) {
+  return { data, catalog: createCatalog(data, buildModel(data)), label, id, source };
 }
 
 export default function App() {
   const [initial] = useState(initialPage);
-  const [active, setActive] = useState(() => initial.embedded ? modelSource(initial.embedded, "Local snapshot", 0) : null);
+  const [active, setActive] = useState(() => initial.source.kind === "offline"
+    ? modelSource(initial.embedded, "Local snapshot", 0, offlineSnapshot) : null);
   const [picking, setPicking] = useState(!active);
   const [href, setHref] = useState(initial.href);
-  const [mode, setMode] = useState(initial.embedded ? "local" : initial.release ? "opentravel" : initial.source ? "custom" : "");
+  const [mode, setMode] = useState(initial.source.kind === "offline" ? "local"
+    : initial.source.kind === "landing" ? "" : initial.source.kind);
   const [feedback, setFeedback] = useState({ text: "", error: false });
   const [skipped, setSkipped] = useState([]);
   const [release, setRelease] = useState("");
-  const [address, setAddress] = useState(initial.source || "");
+  const [address, setAddress] = useState(initial.source.kind === "custom" ? initial.source.value : "");
   const [folders, setFolders] = useState([]);
   const [retry, setRetry] = useState(false);
   const request = useRef(null);
   const generation = useRef(0);
   const main = useRef(null);
-  const firstChoice = useRef(null);
+  const selectedChoice = useRef(null);
+  const currentEntry = useRef({ href: initial.href, source: initial.source });
   const route = useMemo(() => readRoute(new URL(href)), [href]);
   const view = useMemo(() => active && resolveView(active.catalog, route), [active, route]);
   const hasNamespaces = !picking && !!active?.catalog.parents.size;
@@ -75,17 +90,32 @@ export default function App() {
     if (request.current === controller) request.current = null;
   }
 
-  async function loadSource(load, label, { keepAddress = false, githubAddress, release: releaseName } = {}) {
+  function selectEntry(href, source) {
+    currentEntry.current = { href, source };
+    setHref(href);
+  }
+
+  async function loadSource(load, label, { keepAddress = false, source } = {}) {
     const controller = startLoading("Loading " + label + "…");
     try {
       const data = await load(controller.signal);
       if (controller.signal.aborted) return;
-      const next = modelSource(data, releaseName || label, ++generation.current);
-      if (!keepAddress) setHref(sourceLocation({ githubAddress, release: releaseName }));
+      const id = ++generation.current;
+      const selected = source || { kind: "local", value: id };
+      const next = modelSource(data, selected.kind === "opentravel" ? selected.value : label, id, selected);
+      if (keepAddress) {
+        history.replaceState({ explorerSource: selected }, "", location.href);
+        selectEntry(location.href, selected);
+      } else {
+        const hash = !active && location.hash.startsWith("#/") ? location.hash : undefined;
+        const push = !!active && !sameSource(active.source, selected);
+        selectEntry(sourceLocation(selected, { hash, push }), selected);
+      }
       const count = data.libraries.length;
+      const unreadable = data.skipped || [];
       report(count + (count === 1 ? " file" : " files") + " loaded from " + label + "."
-        + (data.skipped.length ? " " + data.skipped.length + " unreadable." : ""));
-      setSkipped(data.skipped);
+        + (unreadable.length ? " " + unreadable.length + " unreadable." : ""));
+      setSkipped(unreadable);
       setActive(next);
       setPicking(false);
       if (!keepAddress) main.current?.focus();
@@ -98,12 +128,20 @@ export default function App() {
 
   function loadAddress(value = address, keepAddress = false) {
     const githubAddress = value.trim();
-    return loadSource((signal) => githubSource(githubAddress, signal), "GitHub", { keepAddress, githubAddress });
+    return loadSource((signal) => githubSource(githubAddress, signal), "GitHub", {
+      keepAddress, source: { kind: "custom", value: githubAddress },
+    });
   }
 
   function loadRelease(folder, keepAddress = false) {
     setRelease(folder.name);
-    return loadSource(folder.load, "OpenTravel", { keepAddress, release: folder.name });
+    return loadSource(folder.load, "OpenTravel", {
+      keepAddress, source: { kind: "opentravel", value: folder.name },
+    });
+  }
+
+  function loadOfflineSnapshot(keepAddress = false) {
+    return loadSource(() => initial.embedded, "Local snapshot", { keepAddress, source: offlineSnapshot });
   }
 
   async function listReleases(savedRelease) {
@@ -153,27 +191,66 @@ export default function App() {
       report();
       setSkipped(active.data.skipped || []);
       setPicking(true);
-      requestAnimationFrame(() => firstChoice.current?.focus());
+      requestAnimationFrame(() => selectedChoice.current?.focus());
     }
     window.scrollTo(0, 0);
   }
 
   useEffect(() => {
-    if (initial.reload) setHref(sourceLocation({ hash: "" }));
-    else if (initial.release) void listReleases(initial.release);
-    else if (initial.source) void loadAddress(initial.source, true);
+    if (initial.reload) selectEntry(sourceLocation(landing, { hash: "" }), landing);
+    else {
+      history.replaceState({ explorerSource: initial.source }, "", location.href);
+      if (initial.source.kind === "opentravel") void listReleases(initial.source.value);
+      else if (initial.source.kind === "custom") void loadAddress(initial.source.value, true);
+    }
     return () => request.current?.abort();
   }, [initial]);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setHref(location.href);
-      if (!picking) main.current?.focus();
+    function onNavigation() {
+      const url = new URL(location.href);
+      const recorded = history.state?.explorerSource;
+      // A new fragment navigation has no history state. Track the existing source on that entry.
+      const source = linkedSource(url) || recorded || active?.source || landing;
+      if (!recorded) history.replaceState({ explorerSource: source }, "", url);
+      if (currentEntry.current.href === url.href && sameSource(currentEntry.current.source, source)) return;
+      selectEntry(url.href, source);
       window.scrollTo(0, 0);
+
+      request.current?.abort();
+      if (active && sameSource(active.source, source)) {
+        if (picking) {
+          report();
+          setPicking(false);
+        }
+        main.current?.focus();
+        return;
+      }
+
+      setActive(null);
+      setPicking(true);
+      setSkipped([]);
+      setRelease("");
+      setAddress(source.kind === "custom" ? source.value : "");
+      if (source.kind === "custom" || source.kind === "opentravel") {
+        setMode(source.kind);
+        if (source.kind === "custom") void loadAddress(source.value, true);
+        else void listReleases(source.value);
+      } else if (source.kind === "offline" && initial.embedded) {
+        setMode("local");
+        void loadOfflineSnapshot(true);
+      } else {
+        setMode(source.kind === "local" ? "local" : "");
+        report(source.kind === "local" ? "Choose the local folder again to open this page." : "");
+      }
+    }
+    window.addEventListener("popstate", onNavigation);
+    window.addEventListener("hashchange", onNavigation);
+    return () => {
+      window.removeEventListener("popstate", onNavigation);
+      window.removeEventListener("hashchange", onNavigation);
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [picking]);
+  }, [active, initial, picking]);
 
   useEffect(() => {
     document.title = !picking && view?.title ? view.title + " · " + appTitle : appTitle;
@@ -210,7 +287,7 @@ export default function App() {
         </details>
       </aside>
       <main id="main-content" className={"main" + (picking ? " choosing-source" : "")} tabIndex={-1} ref={main}>
-        <SourcePicker visible={picking} mode={mode} chooseMode={chooseMode} firstChoice={firstChoice}
+        <SourcePicker visible={picking} mode={mode} chooseMode={chooseMode} selectedChoice={selectedChoice}
           folders={folders} release={release} chooseRelease={(name) => {
             const folder = folders.find((item) => item.name === name);
             if (folder) void loadRelease(folder);
@@ -218,6 +295,7 @@ export default function App() {
           }} retry={retry} listReleases={listReleases}
           address={address} setAddress={setAddress} loadAddress={() => loadAddress()}
           loadFiles={(files) => loadSource((signal) => localSource(files, signal), "local folder")}
+          openOfflineSnapshot={initial.embedded ? () => loadOfflineSnapshot() : undefined}
           feedback={feedback} skipped={skipped} />
         <div id="model-view" hidden={picking}>
           {active && <ModelView key={active.id + href} catalog={active.catalog} view={view} />}

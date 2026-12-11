@@ -5,15 +5,15 @@ const modes = [
 ];
 
 export default function SourcePicker({
-  visible, mode, chooseMode, firstChoice, folders, release, chooseRelease, retry, listReleases,
-  address, setAddress, loadAddress, loadFiles, feedback, skipped,
+  visible, mode, chooseMode, selectedChoice, folders, release, chooseRelease, retry, listReleases,
+  address, setAddress, loadAddress, loadFiles, openOfflineSnapshot, feedback, skipped,
 }) {
   return <section className="source-panel" id="source-panel" aria-labelledby="source-heading" hidden={!visible}>
     <h1 id="source-heading">Model source</h1>
     <fieldset className="source-options" aria-label="Choose a model source">
       {modes.map(([value, label], index) => <label key={value}>
         <input type="radio" name="source-mode" value={value} checked={value === mode}
-          ref={index === 0 ? firstChoice : undefined} onChange={() => chooseMode(value)} />{label}
+          ref={value === mode || (!mode && index === 0) ? selectedChoice : undefined} onChange={() => chooseMode(value)} />{label}
       </label>)}
     </fieldset>
     <div id="opentravel-source" hidden={mode !== "opentravel"}>
@@ -51,6 +51,7 @@ export default function SourcePicker({
         event.currentTarget.value = "";
         if (files.length) loadFiles(files);
       }} />
+      {openOfflineSnapshot && <button className="action" type="button" onClick={openOfflineSnapshot}>Open offline snapshot</button>}
     </div>
     <p id="source-status" role="status" data-error={feedback.error}>{feedback.text}</p>
     <details id="source-skipped" hidden={!skipped.length}>

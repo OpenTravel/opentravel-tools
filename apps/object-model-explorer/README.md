@@ -37,7 +37,7 @@ npm run build:offline
 python3 build.py --repository /path/to/opentravelmodel.net
 ```
 
-The Python 3.10+ builder reads versioned OTM libraries under the snapshot's namespace folders, such as `OTM/` and `Sandbox/`. It writes `index.html` and `console/` into the supplied directory. Open the generated `index.html` from disk. Use a copy to preserve an existing build. Pass `--capture` if you have matching published view metadata.
+The Python 3.10+ builder reads versioned OTM libraries under the snapshot's namespace folders, such as `OTM/` and `Sandbox/`. It writes `index.html` and `console/` into the supplied directory. Open the generated `index.html` from disk. After a refresh, select **Local folder** and **Open offline snapshot** to reopen its embedded model. Use a copy to preserve an existing build. Pass `--capture` if you have matching published view metadata.
 
 The builder looks for the Vite offline bundle in `dist-offline/`. Pass `--frontend /path/to/dist-offline` to use an already-built bundle.
 

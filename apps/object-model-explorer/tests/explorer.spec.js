@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const app = fileURLToPath(new URL("../", import.meta.url));
 const release = "OTA2.0_2020A_ObjectSuite";
+const laterRelease = "OTA2.0_2020B_ObjectSuite";
 const api = "https://api.github.com/repos/OpenTravel/OpenTravel-Specifications";
 const github = "https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/" + release;
 const xsd = '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Room" type="xs:string"/></xs:schema>';
@@ -17,8 +18,12 @@ async function mockRelease(page) {
   const responses = new Map([
     ["/commits/master", { sha: "revision", commit: { tree: { sha: "root" } } }],
     ["/git/trees/root", { tree: [{ path: "OTA2.0", type: "tree", sha: "ota2" }] }],
-    ["/git/trees/ota2", { tree: [{ path: release, type: "tree", sha: "release" }] }],
+    ["/git/trees/ota2", { tree: [
+      { path: release, type: "tree", sha: "release" },
+      { path: laterRelease, type: "tree", sha: "later-release" },
+    ] }],
     ["/git/trees/release?recursive=1", { tree: [{ path: "schemas/Room_1_0_0.xsd", type: "blob", mode: "100644" }] }],
+    ["/git/trees/later-release?recursive=1", { tree: [{ path: "schemas/Rate_1_0_0.xsd", type: "blob", mode: "100644" }] }],
   ]);
   await page.route(api + "/**", async (route) => {
     const json = responses.get(route.request().url().slice(api.length));
@@ -88,7 +93,33 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   expect(await vendors.text()).toContain("scheduler\nMIT License");
 });
 
+test("keeps the bookmarked route and restores the selected source on Back and Forward", async ({ page }) => {
+  await mockRelease(page);
+  await page.goto("http://127.0.0.1:4174/explorer/browse.html#/libraryDictionary.html?path=schemas%2FRoom_1_0_0.xsd");
+  const openTravel = page.getByRole("radio", { name: "OpenTravel", exact: true });
+  await openTravel.check();
+  const folders = page.getByRole("combobox", { name: "Release folder" });
+  await folders.selectOption(release);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Raw Content" }).click();
+
+  await page.getByRole("button", { name: "Change model source" }).click();
+  await expect(openTravel).toBeFocused();
+  await folders.selectOption(laterRelease);
+  await expect(page.locator("#snapshot-label")).toHaveText(laterRelease);
+  await expect(main.getByRole("heading", { name: "Root namespaces" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#snapshot-label")).toHaveText(release);
+  await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
+  await expect(main.locator(".raw-content")).toContainText('name="Room"');
+  await page.goForward();
+  await expect(page.locator("#snapshot-label")).toHaveText(laterRelease);
+  await expect(main.getByRole("heading", { name: "Root namespaces" })).toBeVisible();
+});
+
 test("opens and filters authored libraries through the local picker", async ({ page }, info) => {
+  await mockRelease(page);
   const repository = info.outputPath("model");
   await localSnapshot(repository);
   await page.goto("/");
@@ -105,7 +136,17 @@ test("opens and filters authored libraries through the local picker", async ({ p
   await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Change model source" }).click();
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Local folder" })).toBeFocused();
   await expect(page.locator("#snapshot-label")).toBeHidden();
+  await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
+  await page.getByRole("combobox", { name: "Release folder" }).selectOption(release);
+  await expect(page.locator("#snapshot-label")).toHaveText(release);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await expect(page.locator("#source-status")).toContainText("Choose the local folder again");
+  await expect(page.locator("#snapshot-label")).toBeHidden();
+  await page.locator("#local-folder").setInputFiles(repository);
+  await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
 });
 
 test("opens the Python offline export directly from disk", async ({ page }, info) => {
@@ -121,4 +162,8 @@ test("opens the Python offline export directly from disk", async ({ page }, info
   await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await page.getByRole("radio", { name: "Local folder" }).check();
+  await page.getByRole("button", { name: "Open offline snapshot" }).click();
+  await expect(page.locator("#snapshot-label")).toHaveText("Local snapshot");
+  await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeVisible();
 });

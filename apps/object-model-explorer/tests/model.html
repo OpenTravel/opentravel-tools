@@ -232,16 +232,19 @@
   }
 
   test('opens local model libraries and published schemas with their relative folders', async () => {
+    const unavailable = localFile('Publication/xml/unavailable.xsd', xsd);
+    unavailable.text = async () => { throw new DOMException('File disappeared', 'NotReadableError'); };
     const source = await ExplorerSources.localSource([
       localFile('OTM/Room_1_0_0.otm', otm),
       localFile('Publication/xml/Room_2_0_0.xsd', xsd),
       localFile('Publication/json/Room_2_0_0.schema.json', json),
       localFile('Publication/xml/unreadable.xsd', '<invalid'),
+      unavailable,
       localFile('readme.txt', 'Release notes'),
     ], new AbortController().signal);
     equal(source.libraries.map(({format, version}) => [format, version]),
       [['otm', '1.0.0'], ['json', '2.0.0'], ['xsd', '2.0.0']]);
-    equal(source.skipped, ['Publication/xml/unreadable.xsd']);
+    equal(source.skipped, ['Publication/xml/unavailable.xsd', 'Publication/xml/unreadable.xsd']);
     const model = OTMModel.buildModel(source);
     equal(model.libraryByPath.get('OTM/Room_1_0_0.otm').entityByName.get('Room').name, 'Room');
     equal(model.libraryByPath.get('Publication/xml/Room_2_0_0.xsd').schema.getAttribute('targetNamespace'), 'urn:example');
@@ -250,21 +253,24 @@
 
   test('loads only files under the GitHub folder at the resolved commit', async () => {
     const prefix = 'https://api.github.com/repos/OpenTravel/Models';
-    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/commit-id/Suite/Room_2_0_0.xsd';
+    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/commit-id/Suite/';
     const results = new Map([
       [prefix + '/commits/main', {sha: 'commit-id', commit: {tree: {sha: 'root-tree'}}}],
       [prefix + '/git/trees/root-tree', {tree: [{path: 'Suite', type: 'tree', sha: 'suite-tree'}]}],
       [prefix + '/git/trees/suite-tree?recursive=1', {tree: [
         {path: 'Room_2_0_0.xsd', type: 'blob', mode: '100644'},
         {path: 'link.xsd', type: 'blob', mode: '120000'},
+        {path: 'unavailable.xsd', type: 'blob', mode: '100644'},
       ]}],
-      [raw, xsd],
+      [raw + 'Room_2_0_0.xsd', xsd],
+      [raw + 'unavailable.xsd', null],
     ]);
     const realFetch = window.fetch;
     window.fetch = async (address, options) => {
       equal(options.credentials, 'omit');
       if (!results.has(address)) throw new Error('Unexpected request ' + address);
       const response = results.get(address);
+      if (response === null) return new Response(null, {status: 404});
       return new Response(typeof response === 'string' ? response : JSON.stringify(response));
     };
     try {
@@ -272,6 +278,7 @@
         new AbortController().signal);
       equal(source.revision, 'commit-id');
       equal(source.libraries.map(({path, namespace}) => [path, namespace]), [['Room_2_0_0.xsd', 'urn:example']]);
+      equal(source.skipped, ['unavailable.xsd']);
     } finally {
       window.fetch = realFetch;
     }

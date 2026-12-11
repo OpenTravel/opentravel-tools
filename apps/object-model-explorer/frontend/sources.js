@@ -56,16 +56,18 @@ async function buildSource(entries, read, signal) {
     const batch = await Promise.all(entries.slice(offset, offset + 10).map(async (entry) => {
       signal.throwIfAborted();
       const text = await read(entry);
+      signal.throwIfAborted();
       try {
-        return recordFor(entry.path, text);
+        if (text !== null) return recordFor(entry.path, text);
       } catch {
-        skipped.push(entry.path);
-        return null;
+        // A malformed document should stay visible in the skipped-file report.
       }
+      skipped.push(entry.path);
+      return null;
     }));
     libraries.push(...batch.filter(Boolean));
   }
-  if (!libraries.length) throw Error("None of the " + entries.length + " model files could be parsed.");
+  if (!libraries.length) throw Error("None of the " + entries.length + " model files could be read.");
   libraries.sort((left, right) => left.path.localeCompare(right.path, "en"));
   const folders = new Set();
   for (const library of libraries) {
@@ -82,7 +84,14 @@ function localSource(files, signal) {
   const entries = Array.from(files, (file) => ({
     file, path: file.webkitRelativePath.split("/").slice(1).join("/") || file.name,
   })).filter(({ path }) => formatFor(path));
-  return buildSource(entries, ({ file }) => file.text(), signal);
+  return buildSource(entries, async ({ file }) => {
+    try {
+      return await file.text();
+    } catch {
+      signal.throwIfAborted();
+      return null;
+    }
+  }, signal);
 }
 
 function parseGitHubUrl(address) {
@@ -150,7 +159,14 @@ async function resolveGitHub(address, signal) {
 async function readGitHubSource({ api, raw, kind, relative, revision, tree }, signal) {
   const read = async ({ path }) => {
     const filePath = kind === "blob" ? relative : [...relative, ...path.split("/")];
-    return (await get(raw + "/" + urlPath([revision, ...filePath]), signal)).text();
+    const response = await get(raw + "/" + urlPath([revision, ...filePath]), signal, true);
+    if (!response) return null;
+    try {
+      return await response.text();
+    } catch {
+      signal.throwIfAborted();
+      return null;
+    }
   };
 
   let entries;
