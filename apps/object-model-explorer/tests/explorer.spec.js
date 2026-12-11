@@ -80,7 +80,8 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   const license = await page.request.get(site + "/explorer/LICENSE.txt");
   expect(await license.body()).toEqual(await readFile(join(app, "../../LICENSE.txt")));
   const notice = await page.request.get(site + "/explorer/NOTICE.txt");
-  expect(await notice.body()).toEqual(await readFile(join(app, "../../NOTICE.txt")));
+  expect(await notice.body()).toEqual(await readFile(join(app, "NOTICE.txt")));
+  expect((await page.request.get(site + "/NOTICE.txt")).status()).toBe(404);
   const link = page.getByRole("contentinfo").getByRole("link", { name: "Changelog" });
   const popup = page.waitForEvent("popup");
   await link.click();

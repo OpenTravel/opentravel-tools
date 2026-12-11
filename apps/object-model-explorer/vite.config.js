@@ -11,6 +11,7 @@ const documents = ["LICENSE.txt", "NOTICE.txt", "CHANGELOG.txt", "THIRD-PARTY-LI
 
 function readDocument(name) {
   if (name === "CHANGELOG.txt") return readFileSync(here("../../CHANGELOG.md"));
+  if (name === "NOTICE.txt") return readFileSync(here("./NOTICE.txt"));
   if (name !== "THIRD-PARTY-LICENSES.txt") return readFileSync(here("../../" + name));
   return ["react", "react-dom", "scheduler"].map((packageName) => {
     const metadata = require.resolve(packageName + "/package.json");

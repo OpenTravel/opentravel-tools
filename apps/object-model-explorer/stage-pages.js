@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const site = fileURLToPath(new URL("./dist-pages/", import.meta.url));
 await rm(site, { recursive: true, force: true });
 await mkdir(site, { recursive: true });
-for (const name of ["index.html", "LICENSE.txt", "NOTICE.txt"]) {
+for (const name of ["index.html", "LICENSE.txt"]) {
   await cp(join(root, name), join(site, name));
 }
 await cp(new URL("./dist/", import.meta.url), join(site, "explorer"), { recursive: true });

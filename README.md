@@ -8,4 +8,4 @@ See the [changelog](CHANGELOG.md) for release notes.
 
 ## License
 
-The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE.txt). See [NOTICE](NOTICE.txt) for the inHotel attribution. OpenTravel specifications, model data, and OpenTravel names and logos are subject to their applicable terms.
+The tooling code and documentation are licensed under the [Apache License 2.0](LICENSE.txt). See each tool’s documentation for its attribution notice. OpenTravel specifications, model data, and OpenTravel names and logos are subject to their applicable terms.
