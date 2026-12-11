@@ -1,0 +1,4 @@
+OpenTravel Model Explorer
+
+The OpenTravel Model Explorer includes software originally developed by
+inHotel (https://inhotel.io) and contributed to OpenTravel Alliance.
