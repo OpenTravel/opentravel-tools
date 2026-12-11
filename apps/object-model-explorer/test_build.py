@@ -50,7 +50,7 @@ class OfflineBuildTest(unittest.TestCase):
     def test_direct_file_entry_points_and_rebuild_preserve_model_files(self):
         frontend = Path(self.temp.name) / 'frontend'
         frontend.mkdir()
-        for name in ('browse.html', 'browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js'):
+        for name in ('explore.html', 'browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js'):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'opentravelogo.svg').write_bytes(logo)
@@ -61,7 +61,9 @@ class OfflineBuildTest(unittest.TestCase):
         build(self.root, {}, frontend)
         self.assertTrue((self.root / 'index.html').is_file())
         console = self.root / 'console'
-        self.assertEqual((console / 'libraryDictionary.html').read_text(), 'browse.html')
+        self.assertIn('console/explore.html', (self.root / 'index.html').read_text())
+        for name in ('explore.html', 'browse.html', 'libraryDictionary.html'):
+            self.assertEqual((console / name).read_text(), 'explore.html')
         self.assertEqual((console / 'opentravelogo.svg').read_bytes(), logo)
         self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
         tools_root = Path(__file__).resolve().parents[2]
@@ -75,9 +77,10 @@ class OfflineBuildTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         page = root / 'explorer' / 'index.html'
         self.assertIn('href="explorer/"', (root / 'index.html').read_text())
-        self.assertIn('../apps/object-model-explorer/frontend/browse.html', page.read_text())
+        self.assertIn('../apps/object-model-explorer/frontend/explore.html', page.read_text())
         frontend = root / 'apps' / 'object-model-explorer' / 'frontend'
-        shell = (frontend / 'browse.html').read_text()
+        shell = (frontend / 'explore.html').read_text()
+        self.assertIn('location.replace("explore.html" + location.search + location.hash)', (frontend / 'browse.html').read_text())
         self.assertIn('src="sources.js"', shell)
         self.assertNotIn('model-data.js', shell)
         self.assertFalse((frontend.parent / 'published-views.jsonl.gz').exists())

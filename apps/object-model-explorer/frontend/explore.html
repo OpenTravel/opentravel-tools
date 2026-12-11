@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>OpenTravel Model Explorer</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="browser.css">
+  <script defer src="config.js"></script>
+  <script defer src="sources.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="browser.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="masthead">
+    <a class="brand" href="#/explore.html">
+      <img class="brand-logo" src="opentravelogo.svg" alt="OpenTravel Alliance" width="265" height="83">
+      <span class="brand-name">Model Explorer</span>
+    </a>
+    <div class="masthead-actions">
+      <span class="snapshot-label" id="snapshot-label" hidden></span>
+      <button type="button" id="change-source" class="source-trigger" aria-label="Change model source"
+        title="Change model source" aria-controls="source-panel" aria-expanded="false" hidden>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4 4-4-4 4-4"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <div class="workspace" id="workspace">
+    <aside class="sidebar" id="namespace-sidebar" hidden>
+      <details class="namespace-menu" open>
+        <summary>Namespaces</summary>
+        <nav id="namespace-tree" class="namespace-tree" aria-label="Namespaces"></nav>
+      </details>
+    </aside>
+    <main id="main-content" class="main choosing-source" tabindex="-1">
+      <section class="source-panel" id="source-panel" aria-labelledby="source-heading">
+        <h1 id="source-heading">Model source</h1>
+        <fieldset class="source-options" aria-label="Choose a model source">
+          <label><input type="radio" name="source-mode" value="opentravel">OpenTravel</label>
+          <label><input type="radio" name="source-mode" value="custom">Custom URL</label>
+          <label><input type="radio" name="source-mode" value="local">Local folder</label>
+        </fieldset>
+        <div id="opentravel-source" hidden>
+          <label for="opentravel-release">Release folder</label>
+          <select id="opentravel-release" disabled>
+            <option value="">Select a release</option>
+          </select>
+          <button class="action" type="button" id="retry-releases" hidden>Retry loading releases</button>
+        </div>
+        <form id="github-source" hidden>
+          <label for="github-url">Model URL</label>
+          <p class="source-url-help" id="source-url-help">Use a public GitHub link to a repository, folder, or model file.</p>
+          <div class="source-url-field">
+            <input id="github-url" type="url" required placeholder="https://github.com/…" aria-describedby="source-url-help">
+            <button class="source-url-submit" type="submit" aria-label="Load GitHub source" title="Load GitHub source">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m22 2-7 20-4-9-9-4 20-7Z M22 2 11 13"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+        <div id="local-source" hidden>
+          <label for="local-folder">Open local folder</label>
+          <input id="local-folder" type="file" webkitdirectory multiple>
+        </div>
+        <p id="source-status" role="status"></p>
+        <details id="source-skipped" hidden>
+          <summary>Skipped files</summary>
+          <ul></ul>
+        </details>
+        <noscript><p>Enable JavaScript to browse a model source.</p></noscript>
+      </section>
+      <div id="model-view" hidden></div>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <a href="../../../LICENSE.txt" target="_blank" rel="noopener">License</a>
+    <a href="../../../NOTICE.txt" target="_blank" rel="noopener">Notice</a>
+  </footer>
+</body>
+</html>

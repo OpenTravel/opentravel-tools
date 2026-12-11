@@ -26,7 +26,8 @@ LIBRARY_VIEWS = (
 )
 ENTITY_VIEWS = ('entityDictionary.html', 'entityUsage.html', 'entityValidation.html')
 RELATED_VIEWS = ('releaseView.html', 'releaseAssemblies.html', 'assemblyView.html')
-ENTRY_PAGES = ('browse.html', *LIBRARY_VIEWS, *ENTITY_VIEWS, *RELATED_VIEWS)
+EXPLORER_PAGE = 'explore.html'
+ENTRY_PAGES = (EXPLORER_PAGE, 'browse.html', *LIBRARY_VIEWS, *ENTITY_VIEWS, *RELATED_VIEWS)
 
 
 def read_capture(path):
@@ -151,7 +152,7 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
     data = prepare_data(repository, capture)
     if not data['libraries']:
         raise ValueError(f'No versioned OTM libraries found in {repository}')
-    shell = (frontend / 'browse.html').read_bytes()
+    shell = (frontend / EXPLORER_PAGE).read_bytes()
     # Only builds made from an explicitly supplied local snapshot load its generated data.
     shell = shell.replace(b'<script defer src="sources.js"></script>',
                           b'<script defer src="model-data.js"></script>\n  <script defer src="sources.js"></script>')
@@ -170,8 +171,8 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
         write_atomic(console / name, shell)
     write_atomic(repository / 'index.html', b'''<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>OpenTravel Model Explorer</title>
-<meta http-equiv="refresh" content="0; url=console/browse.html">
-<a href="console/browse.html">Open OpenTravel Model Explorer</a></html>\n''')
+<meta http-equiv="refresh" content="0; url=console/explore.html">
+<a href="console/explore.html">Open OpenTravel Model Explorer</a></html>\n''')
     return data
 
 
@@ -183,7 +184,7 @@ def main():
     if args.capture is not None and not args.capture.is_file():
         parser.error(f'Capture does not exist: {args.capture}')
     data = build(args.repository, read_capture(args.capture))
-    print(f'Built {args.repository / "console" / "browse.html"}')
+    print(f'Built {args.repository / "console" / EXPLORER_PAGE}')
     print(f'{len(data["folders"])} namespaces, {len(data["libraries"])} library versions, '
           f'{sum(len(views) for views in data["views"].values())} captured library views')
 

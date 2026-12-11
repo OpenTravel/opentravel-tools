@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const browsePage = "browse.html";
+  const explorePage = "explore.html";
   const libraryTabs = new Map([
     ["libraryDictionary.html", "Dictionary"],
     ["libraryUsage.html", "Uses / Where-Used"],
@@ -92,7 +92,10 @@
   ).replace(/^./, (letter) => letter.toUpperCase());
   const fileTail = (path) => path.split("/").at(-1);
   const folderParent = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-  const cleanPage = (page) => page.replace(/\.htm$/, ".html");
+  const cleanPage = (page) => {
+    const normalized = page.replace(/\.htm$/, ".html");
+    return normalized === "browse.html" ? explorePage : normalized;
+  };
   const filenameKey = (filename) => filename.replace(/_\d+_\d+_\d+(?=(?:_Trim)?\.)/i, "");
   const namespaceKey = (namespace) => namespace.replace(/^https?:\/\/(?:www\.)?([^/]+)/i, (_, host) => host.toLowerCase()).replace(/\/$/, "");
 
@@ -102,7 +105,7 @@
   }
 
   function folderHref(folder) {
-    return folder ? routeHref(browsePage, { baseNamespace: namespaceByFolder.get(folder) }) : routeHref(browsePage);
+    return folder ? routeHref(explorePage, { baseNamespace: namespaceByFolder.get(folder) }) : routeHref(explorePage);
   }
 
   function libraryHref(library, page = "libraryDictionary.html") {
@@ -115,7 +118,7 @@
   }
 
   function versionsHref(library) {
-    return routeHref(browsePage, { baseNamespace: library.baseNamespace, filename: library.filename });
+    return routeHref(explorePage, { baseNamespace: library.baseNamespace, filename: library.filename });
   }
 
   function entityHref(entity, page = "entityDictionary.html") {
@@ -134,7 +137,7 @@
         return { page: "", params: new URLSearchParams() };
       }
     }
-    return { page: cleanPage(fileTail(url.pathname)) || browsePage, params: url.searchParams };
+    return { page: cleanPage(fileTail(url.pathname)) || explorePage, params: url.searchParams };
   }
 
   const relatedViews = new Map();
@@ -233,7 +236,7 @@
     }
     if (!url.pathname.startsWith("/console/")) return undefined;
     const { page, params } = readRoute(url);
-    if (page === browsePage) {
+    if (page === explorePage) {
       if (params.has("filename")) {
         const library = matchingLibrary(params);
         return library && versionsHref(library);
@@ -886,7 +889,7 @@
     main.replaceChildren();
     document.title = "OpenTravel Model Explorer";
     let folder;
-    if (page === browsePage || page === "index.html") {
+    if (page === explorePage || page === "index.html") {
       folder = showBrowse(params);
     } else if (libraryTabs.has(page)) {
       const library = matchingLibrary(params);
@@ -939,7 +942,7 @@
     return loading;
   }
 
-  function updateSourceAddress({ githubAddress, release }) {
+  function updateSourceAddress({ githubAddress, release, hash = folderHref("") }) {
     const url = new URL(location.href);
     if (url.protocol !== "file:") {
       url.searchParams.delete("source");
@@ -947,7 +950,7 @@
       if (githubAddress) url.searchParams.set("source", githubAddress);
       if (release) url.searchParams.set("release", release);
     }
-    url.hash = folderHref("");
+    url.hash = hash;
     history.replaceState(null, "", url);
   }
 
@@ -1066,7 +1069,12 @@
   });
 
   const params = new URLSearchParams(location.search);
-  if (window.OTM_DATA) {
+  const [navigation] = performance.getEntriesByType("navigation");
+  if (navigation?.type === "reload") {
+    selectMode();
+    githubUrl.value = "";
+    updateSourceAddress({ hash: "" });
+  } else if (window.OTM_DATA) {
     selectMode("local");
     applySource(window.OTM_DATA);
     snapshotLabel.textContent = "Local snapshot";
