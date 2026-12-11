@@ -5,7 +5,7 @@ Tools for editing, validating, publishing, and exploring OpenTravel standards an
 - [OpenTravel Object Modeler](apps/object-modeler/) edits authoring libraries, reviews changes, and builds publication candidates in a local workspace.
 - [Launch the OpenTravel Object Model Explorer](https://opentravel.github.io/opentravel-tools/explorer/) to browse libraries and schemas from GitHub or a local folder. See the [Explorer documentation](apps/object-model-explorer/).
 
-- [OpenTravel Object Model plugin](plugins/opentravel-object-model/) helps Codex agents explore OTA 2.0 libraries, resolve published contracts, and validate payloads.
+- [OpenTravel Object Model plugin](plugins/opentravel-object-model/) provides portable skills for exploring OTA 2.0 libraries, resolving published contracts, and validating payloads. [Individual skills](skills/)
 
 See the [changelog](CHANGELOG.md) for release notes.
 

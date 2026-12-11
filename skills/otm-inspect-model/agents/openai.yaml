@@ -1,0 +1,5 @@
+interface:
+  display_name: "Inspect OpenTravel"
+  short_description: "Explain a model object, facet, or code list"
+  icon_small: "../../assets/ota-logo-256x256-white_bg.png"
+  icon_large: "../../assets/ota-logo-white_bg.svg"
