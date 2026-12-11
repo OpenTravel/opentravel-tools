@@ -303,6 +303,7 @@ export default function App() {
       </main>
     </div>
     <footer className="site-footer">
+      <a href="https://github.com/OpenTravel/opentravel-tools/blob/main/apps/object-model-explorer/docs/user-guide.md" target="_blank" rel="noopener">User Guide</a>
       <a href="LICENSE.txt" target="_blank" rel="noopener">License</a>
       <a href="NOTICE.txt" target="_blank" rel="noopener">Notice</a>
       <a href="CHANGELOG.txt" target="_blank" rel="noopener">Changelog</a>
