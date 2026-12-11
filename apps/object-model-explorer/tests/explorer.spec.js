@@ -47,10 +47,17 @@ test("passes the existing model and source adapter checks", async ({ page }) => 
 test("static Pages build loads a release and refresh opens the picker", async ({ page }) => {
   await mockRelease(page);
   await page.goto("http://127.0.0.1:4174/explorer/");
+  await expect(page.locator(".brand-name")).toHaveText("Object Model Explorer");
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeHidden();
   await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
   await page.getByRole("combobox", { name: "Release folder" }).selectOption(release);
+  await expect(page.getByRole("button", { name: "Change model source" })).toBeVisible();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(page.locator(".brand-name")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize(viewport);
   const main = page.getByRole("main");
   await main.getByRole("link", { name: "schemas", exact: true }).click();
   await main.getByRole("link", { name: "Room", exact: true }).click();
@@ -80,7 +87,8 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   const license = await page.request.get(site + "/explorer/LICENSE.txt");
   expect(await license.body()).toEqual(await readFile(join(app, "../../LICENSE.txt")));
   const notice = await page.request.get(site + "/explorer/NOTICE.txt");
-  expect(await notice.body()).toEqual(await readFile(join(app, "../../NOTICE.txt")));
+  expect(await notice.body()).toEqual(await readFile(join(app, "NOTICE.txt")));
+  expect((await page.request.get(site + "/NOTICE.txt")).status()).toBe(404);
   const link = page.getByRole("contentinfo").getByRole("link", { name: "Changelog" });
   const popup = page.waitForEvent("popup");
   await link.click();

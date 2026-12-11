@@ -55,9 +55,11 @@ class OfflineBuildTest(unittest.TestCase):
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'favicon.svg').write_bytes(logo)
         (frontend / 'THIRD-PARTY-LICENSES.txt').write_text('Vendor license', encoding='utf-8')
-        tools_root = Path(__file__).resolve().parents[2]
-        for name in ('LICENSE.txt', 'NOTICE.txt'):
-            (frontend / name).write_bytes((tools_root / name).read_bytes())
+        tool_root = Path(__file__).resolve().parent
+        tools_root = tool_root.parents[1]
+        license_files = (tools_root / 'LICENSE.txt', tool_root / 'NOTICE.txt')
+        for source in license_files:
+            (frontend / source.name).write_bytes(source.read_bytes())
         (frontend / 'CHANGELOG.txt').write_bytes((tools_root / 'CHANGELOG.md').read_bytes())
         snapshot_license = self.root / 'LICENSE'
         snapshot_license.write_text('Model snapshot license', encoding='utf-8')
@@ -73,9 +75,8 @@ class OfflineBuildTest(unittest.TestCase):
         self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
         self.assertEqual((console / 'THIRD-PARTY-LICENSES.txt').read_text(), 'Vendor license')
         self.assertEqual((console / 'CHANGELOG.txt').read_bytes(), (tools_root / 'CHANGELOG.md').read_bytes())
-        tools_root = Path(__file__).resolve().parents[2]
-        for name in ('LICENSE', 'NOTICE'):
-            self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / f'{name}.txt').read_bytes())
+        for source in license_files:
+            self.assertEqual((console / source.name).read_bytes(), source.read_bytes())
         self.assertEqual(snapshot_license.read_text(encoding='utf-8'), 'Model snapshot license')
         self.assertIn('"filename":"Common_6_0_0.otm"', (console / 'model-data.js').read_text())
         self.assertEqual(self.file.read_text(), XML)

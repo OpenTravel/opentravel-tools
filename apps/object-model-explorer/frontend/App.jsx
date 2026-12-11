@@ -265,7 +265,7 @@ export default function App() {
     <header className="masthead">
       <a className="brand" href={routeHref(explorePage)}>
         <img className="brand-logo" src={logo} alt="OpenTravel Alliance" width="265" height="83" />
-        <span className="brand-name">Model Explorer</span>
+        <span className="brand-name">Object Model Explorer</span>
       </a>
       <div className="masthead-actions">
         <span className="snapshot-label" id="snapshot-label" hidden={picking || !active}

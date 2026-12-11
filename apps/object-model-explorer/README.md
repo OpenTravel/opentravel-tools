@@ -2,7 +2,7 @@
 
 Explore OpenTravel model libraries and published XML and JSON schemas. The Explorer runs in the browser and loads model files from the source you select.
 
-Originally developed by inHotel and contributed to OpenTravel Alliance. For commercial implementation and support, [contact inHotel](https://inhotel.io).
+See the Explorer’s [NOTICE](NOTICE.txt) for attribution.
 
 See the [changelog](../../CHANGELOG.md) for release notes.
 
