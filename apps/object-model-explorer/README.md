@@ -9,7 +9,7 @@ Originally developed by inHotel and contributed to OpenTravel Alliance. For comm
 Open the [hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/) or open `frontend/browse.html` from a local checkout.
 
 - **OpenTravel.** Lists the immediate release folders in [OpenTravel Specifications](https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0). Choose a folder to load its model. The repository root is set by `OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY` in [`config.js`](frontend/config.js).
-- **Custom URL.** Paste a public GitHub repository or folder URL, then select the paper-plane button or press Enter. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. If you reach GitHub’s public API rate limit, use a downloaded folder.
+- **Custom URL.** Paste a public GitHub link to a repository, folder, or model file, then select the paper-plane button or press Enter. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. If you reach GitHub’s public API rate limit, use a downloaded folder.
 - **Local folder.** Choose an extracted publication or a directory containing `.otm`, `.xsd`, or `.schema.json` files. Use a browser with folder-picker support. Local files are read in the browser and are never uploaded.
 
 Use **Change model source** in the toolbar to choose another model after opening one.

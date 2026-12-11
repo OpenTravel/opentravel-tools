@@ -53,9 +53,10 @@
           <button class="action" type="button" id="retry-releases" hidden>Retry loading releases</button>
         </div>
         <form id="github-source" hidden>
-          <label for="github-url">GitHub URL</label>
+          <label for="github-url">Model URL</label>
+          <p class="source-url-help" id="source-url-help">Use a public GitHub link to a repository, folder, or model file.</p>
           <div class="source-url-field">
-            <input id="github-url" type="url" required placeholder="https://github.com/…">
+            <input id="github-url" type="url" required placeholder="https://github.com/…" aria-describedby="source-url-help">
             <button class="source-url-submit" type="submit" aria-label="Load GitHub source" title="Load GitHub source">
               <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

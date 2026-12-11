@@ -913,6 +913,14 @@
     workspace.classList.toggle("with-namespaces", hasNamespaces);
     pageMain.classList.toggle("choosing-source", visible);
     sourceTrigger.hidden = !model;
+    snapshotLabel.hidden = visible;
+    if (visible) {
+      releases.value = "";
+      githubUrl.value = "";
+      sourceFeedback("");
+      skippedFiles.hidden = !data.skipped?.length;
+      document.title = "OpenTravel Model Explorer";
+    }
     const label = visible ? "Return to model" : "Change model source";
     sourceTrigger.setAttribute("aria-label", label);
     sourceTrigger.title = label;
@@ -950,7 +958,6 @@
       if (request.signal.aborted) return;
       applySource(source);
       if (!keepAddress) updateSourceAddress({ githubAddress, release });
-      snapshotLabel.hidden = false;
       snapshotLabel.textContent = release || label;
       snapshotLabel.title = source.revision ? "Git revision " + source.revision : "";
       const count = source.libraries.length;
@@ -1062,7 +1069,6 @@
   if (window.OTM_DATA) {
     selectMode("local");
     applySource(window.OTM_DATA);
-    snapshotLabel.hidden = false;
     snapshotLabel.textContent = "Local snapshot";
     showPicker(false);
     render();

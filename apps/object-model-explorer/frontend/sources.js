@@ -92,12 +92,12 @@
     let url;
     try { url = new URL(address); } catch { /* report the accepted URL below */ }
     if (url?.origin !== "https://github.com" || url.username || url.password) {
-      throw Error("Enter a public github.com repository or folder URL.");
+      throw Error("Enter a public github.com URL for a repository, folder, or model file.");
     }
     const [owner, repo, kind, ...segments] = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     if (!/^[\w-]+$/.test(owner || "") || !/^[\w.-]+$/.test(repo || "") ||
         ![undefined, "tree", "blob"].includes(kind) || (kind && !segments.length)) {
-      throw Error("Enter a public github.com repository or folder URL.");
+      throw Error("Enter a public github.com URL for a repository, folder, or model file.");
     }
     return { owner, repo: repo.replace(/\.git$/, ""), kind, segments };
   }
