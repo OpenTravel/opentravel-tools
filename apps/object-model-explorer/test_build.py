@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build import build, prepare_data, read_capture
+from build import OFFLINE_SHELL, build, prepare_data, read_capture
 
 
 BROWSE = 'https://www.opentravelmodel.net/console/browse.html'
@@ -50,11 +50,13 @@ class OfflineBuildTest(unittest.TestCase):
     def test_direct_file_entry_points_and_rebuild_preserve_model_files(self):
         frontend = Path(self.temp.name) / 'frontend'
         frontend.mkdir()
-        for name in ('explore.html', 'browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js'):
+        for name in ('explorer.js', 'browser.css'):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
-        (frontend / 'opentravelogo.svg').write_bytes(logo)
         (frontend / 'favicon.svg').write_bytes(logo)
+        tools_root = Path(__file__).resolve().parents[2]
+        for name in ('LICENSE.txt', 'NOTICE.txt'):
+            (frontend / name).write_bytes((tools_root / name).read_bytes())
         snapshot_license = self.root / 'LICENSE'
         snapshot_license.write_text('Model snapshot license', encoding='utf-8')
         build(self.root, {}, frontend)
@@ -63,8 +65,9 @@ class OfflineBuildTest(unittest.TestCase):
         console = self.root / 'console'
         self.assertIn('console/explore.html', (self.root / 'index.html').read_text())
         for name in ('explore.html', 'browse.html', 'libraryDictionary.html'):
-            self.assertEqual((console / name).read_text(), 'explore.html')
-        self.assertEqual((console / 'opentravelogo.svg').read_bytes(), logo)
+            self.assertEqual((console / name).read_bytes(), OFFLINE_SHELL)
+        self.assertIn('src="explorer.js"', (console / 'explore.html').read_text())
+        self.assertNotIn('type="module"', (console / 'explore.html').read_text())
         self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE', 'NOTICE'):
@@ -75,15 +78,13 @@ class OfflineBuildTest(unittest.TestCase):
 
     def test_pages_launcher_serves_only_the_application(self):
         root = Path(__file__).resolve().parents[2]
-        page = root / 'explorer' / 'index.html'
         self.assertIn('href="explorer/"', (root / 'index.html').read_text())
-        self.assertIn('../apps/object-model-explorer/frontend/explore.html', page.read_text())
-        frontend = root / 'apps' / 'object-model-explorer' / 'frontend'
-        shell = (frontend / 'explore.html').read_text()
-        self.assertIn('location.replace("explore.html" + location.search + location.hash)', (frontend / 'browse.html').read_text())
-        self.assertIn('src="sources.js"', shell)
+        app = Path(__file__).resolve().parent
+        self.assertIn('location.replace("explore.html" + location.search + location.hash)', (app / 'index.html').read_text())
+        shell = (app / 'explore.html').read_text()
+        self.assertIn('type="module" src="./frontend/main.jsx"', shell)
         self.assertNotIn('model-data.js', shell)
-        self.assertFalse((frontend.parent / 'published-views.jsonl.gz').exists())
+        self.assertFalse((app / 'published-views.jsonl.gz').exists())
 
     def test_capture_reads_one_record_per_line(self):
         source = Path(self.temp.name) / 'capture.jsonl'

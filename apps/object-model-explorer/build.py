@@ -148,19 +148,34 @@ def write_atomic(path, content):
             name.unlink(missing_ok=True)
 
 
-def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
+OFFLINE_SHELL = b"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>OpenTravel Model Explorer</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="browser.css">
+  <script defer src="model-data.js"></script>
+  <script defer src="explorer.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <noscript><p>Enable JavaScript to browse a model source.</p></noscript>
+</body>
+</html>
+"""
+
+
+def build(repository, capture, frontend=TOOL_DIR / 'dist-offline'):
     data = prepare_data(repository, capture)
     if not data['libraries']:
         raise ValueError(f'No versioned OTM libraries found in {repository}')
-    shell = (frontend / EXPLORER_PAGE).read_bytes()
-    # Only builds made from an explicitly supplied local snapshot load its generated data.
-    shell = shell.replace(b'<script defer src="sources.js"></script>',
-                          b'<script defer src="model-data.js"></script>\n  <script defer src="sources.js"></script>')
-    shell = shell.replace(b'../../../LICENSE.txt', b'LICENSE.txt').replace(b'../../../NOTICE.txt', b'NOTICE.txt')
-    asset_names = ('browser.css', 'browser.js', 'config.js', 'model.js', 'sources.js', 'opentravelogo.svg', 'favicon.svg')
+    asset_names = ('browser.css', 'explorer.js', 'favicon.svg', 'LICENSE.txt', 'NOTICE.txt')
+    if not all((frontend / name).is_file() for name in asset_names):
+        raise ValueError(f'Offline frontend assets are missing in {frontend}. Run npm run build:offline.')
     assets = {name: (frontend / name).read_bytes() for name in asset_names}
-    for name in ('LICENSE', 'NOTICE'):
-        assets[f'{name}.txt'] = (REPO_ROOT / f'{name}.txt').read_bytes()
     console = repository / 'console'
     console.mkdir(exist_ok=True)
     payload = json.dumps(data, ensure_ascii=True, separators=(',', ':'))
@@ -168,7 +183,7 @@ def build(repository, capture, frontend=TOOL_DIR / 'frontend'):
     for name, content in assets.items():
         write_atomic(console / name, content)
     for name in ENTRY_PAGES:
-        write_atomic(console / name, shell)
+        write_atomic(console / name, OFFLINE_SHELL)
     write_atomic(repository / 'index.html', b'''<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>OpenTravel Model Explorer</title>
 <meta http-equiv="refresh" content="0; url=console/explore.html">
@@ -180,10 +195,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', type=Path, default=DEFAULT_REPOSITORY)
     parser.add_argument('--capture', type=Path)
+    parser.add_argument('--frontend', type=Path, default=TOOL_DIR / 'dist-offline',
+                        help='directory containing the built offline frontend')
     args = parser.parse_args()
     if args.capture is not None and not args.capture.is_file():
         parser.error(f'Capture does not exist: {args.capture}')
-    data = build(args.repository, read_capture(args.capture))
+    data = build(args.repository, read_capture(args.capture), args.frontend)
     print(f'Built {args.repository / "console" / EXPLORER_PAGE}')
     print(f'{len(data["folders"])} namespaces, {len(data["libraries"])} library versions, '
           f'{sum(len(views) for views in data["views"].values())} captured library views')

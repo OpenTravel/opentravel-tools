@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const app = fileURLToPath(new URL("../", import.meta.url));
+const release = "OTA2.0_2020A_ObjectSuite";
+const api = "https://api.github.com/repos/OpenTravel/OpenTravel-Specifications";
+const github = "https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/" + release;
+const xsd = '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Room" type="xs:string"/></xs:schema>';
+const names = ["Room", "Rate", "Arrival", "Departure", "Reservation", "Guest", "Card", "Payment"];
+const otm = '<Library xmlns="urn:otm"><Namespace>http://www.opentravel.org/OTM/Common/v1</Namespace>' +
+  '<Name>Common</Name><Status>Final</Status>' + names.map((name) => '<BusinessObject name="' + name + '"/>').join("") + '</Library>';
+
+async function mockRelease(page) {
+  const responses = new Map([
+    ["/commits/master", { sha: "revision", commit: { tree: { sha: "root" } } }],
+    ["/git/trees/root", { tree: [{ path: "OTA2.0", type: "tree", sha: "ota2" }] }],
+    ["/git/trees/ota2", { tree: [{ path: release, type: "tree", sha: "release" }] }],
+    ["/git/trees/release?recursive=1", { tree: [{ path: "schemas/Room_1_0_0.xsd", type: "blob", mode: "100644" }] }],
+  ]);
+  await page.route(api + "/**", async (route) => {
+    const json = responses.get(route.request().url().slice(api.length));
+    await route.fulfill({ status: json ? 200 : 404, json: json || {}, headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.route("https://raw.githubusercontent.com/OpenTravel/OpenTravel-Specifications/**", (route) =>
+    route.fulfill({ body: xsd, headers: { "access-control-allow-origin": "*" } }));
+}
+
+async function localSnapshot(root) {
+  const folder = join(root, "OTM", "Common");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "Common_1_0_0.otm"), otm);
+}
+
+test("passes the existing model and source adapter checks", async ({ page }) => {
+  await page.goto("/tests/model.html");
+  await expect(page.locator("body")).toHaveAttribute("data-test-result", "pass");
+});
+
+test("static Pages build loads a release and refresh opens the picker", async ({ page }) => {
+  await mockRelease(page);
+  await page.goto("http://127.0.0.1:4174/explorer/");
+  await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeHidden();
+  await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
+  await page.getByRole("combobox", { name: "Release folder" }).selectOption(release);
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "schemas", exact: true }).click();
+  await main.getByRole("link", { name: "Room", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "Schema declarations" })).toBeVisible();
+  await main.locator("summary", { hasText: "Room" }).click();
+  await expect(main.locator(".schema-entry code")).toContainText('name="Room"');
+  await main.getByRole("link", { name: "Raw Content" }).click();
+  const downloaded = page.waitForEvent("download");
+  await main.getByRole("link", { name: "Download file" }).click();
+  expect((await downloaded).suggestedFilename()).toBe("Room_1_0_0.xsd");
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeHidden();
+  await expect(page.locator("#snapshot-label")).toBeHidden();
+  await expect(page.locator('input[name="source-mode"]:checked')).toHaveCount(0);
+});
+
+test("retains the launcher and old direct paths with custom GitHub sources", async ({ page }) => {
+  await mockRelease(page);
+  const site = "http://127.0.0.1:4174";
+  const old = "/apps/object-model-explorer/frontend/browse.html";
+  await page.goto(site + old + "?source=" + encodeURIComponent(github) + "#/browse.html");
+  await expect(page).toHaveURL(new RegExp("/explorer/explore[.]html[?]"));
+  await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Root namespaces" })).toBeVisible();
+  const license = await page.request.get(site + "/explorer/LICENSE.txt");
+  expect(await license.body()).toEqual(await readFile(join(app, "../../LICENSE.txt")));
+  const notice = await page.request.get(site + "/explorer/NOTICE.txt");
+  expect(await notice.body()).toEqual(await readFile(join(app, "../../NOTICE.txt")));
+});
+
+test("opens and filters authored libraries through the local picker", async ({ page }, info) => {
+  const repository = info.outputPath("model");
+  await localSnapshot(repository);
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Local folder", exact: true }).check();
+  await page.locator("#local-folder").setInputFiles(repository);
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "OTM", exact: true }).click();
+  await main.getByRole("link", { name: "Common", exact: true }).click();
+  await main.getByRole("link", { name: "Common", exact: true }).click();
+  const search = main.getByRole("searchbox", { name: "Filter entities" });
+  await search.fill("room");
+  await expect(main.getByRole("link", { name: "Guest", exact: true })).toBeHidden();
+  await main.getByRole("link", { name: "Room", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change model source" }).click();
+  await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+  await expect(page.locator("#snapshot-label")).toBeHidden();
+});
+
+test("opens the Python offline export directly from disk", async ({ page }, info) => {
+  const repository = info.outputPath("offline");
+  await localSnapshot(repository);
+  execFileSync("python3", [join(app, "build.py"), "--repository", repository]);
+  await page.goto(pathToFileURL(join(repository, "index.html")).href);
+  await expect(page.locator("#snapshot-label")).toHaveText("Local snapshot");
+  await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
+});

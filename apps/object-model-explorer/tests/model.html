@@ -2,9 +2,10 @@
 <meta charset="utf-8">
 <title>Offline OTM model tests</title>
 <pre id="results"></pre>
-<script src="../frontend/model.js"></script>
-<script src="../frontend/sources.js"></script>
-<script>
+<script type="module">
+  import * as OTMModel from "../frontend/model.js";
+  import * as ExplorerSources from "../frontend/sources.js";
+  const results = document.getElementById("results");
   const tests = [];
   const test = (name, verify) => tests.push([name, verify]);
   const equal = (actual, expected) => {
