@@ -7,8 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const app = fileURLToPath(new URL("../", import.meta.url));
 const release = "OTA2.0_2020A_ObjectSuite";
 const laterRelease = "OTA2.0_2020B_ObjectSuite";
-const api = "https://api.github.com/repos/OpenTravel/OpenTravel-Specifications";
-const github = "https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0/" + release;
+const repository = "OpenTravel/opentravel-specifications";
+const api = "https://api.github.com/repos/" + repository;
+const releasePath = "object-model/OTA2.0/releases";
+const archive = "28dcc880acf2d22a8a5e93d20174971080b6846c";
+const github = "https://github.com/" + repository + "/tree/" + archive + "/OTA2.0/" + release;
 const xsd = '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Room" type="xs:string"/></xs:schema>';
 const names = ["Room", "Rate", "Arrival", "Departure", "Reservation", "Guest", "Card", "Payment"];
 const otm = '<Library xmlns="urn:otm"><Namespace>http://www.opentravel.org/OTM/Common/v1</Namespace>' +
@@ -16,12 +19,20 @@ const otm = '<Library xmlns="urn:otm"><Namespace>http://www.opentravel.org/OTM/C
 
 async function mockRelease(page) {
   const responses = new Map([
-    ["/commits/master", { sha: "revision", commit: { tree: { sha: "root" } } }],
-    ["/git/trees/root", { tree: [{ path: "OTA2.0", type: "tree", sha: "ota2" }] }],
+    ["/commits/main", { sha: "revision", commit: { tree: { sha: "root" } } }],
+    ["/git/trees/root", { tree: [{ path: "object-model", type: "tree", sha: "object-model" }] }],
+    ["/git/trees/object-model", { tree: [{ path: "OTA2.0", type: "tree", sha: "ota2" }] }],
     ["/git/trees/ota2", { tree: [
+      { path: "releases", type: "tree", sha: "releases" },
+      { path: "source", type: "tree", sha: "source" },
+    ] }],
+    ["/git/trees/releases", { tree: [
       { path: release, type: "tree", sha: "release" },
       { path: laterRelease, type: "tree", sha: "later-release" },
     ] }],
+    ["/commits/" + archive, { sha: archive, commit: { tree: { sha: "archive-root" } } }],
+    ["/git/trees/archive-root", { tree: [{ path: "OTA2.0", type: "tree", sha: "archive-ota2" }] }],
+    ["/git/trees/archive-ota2", { tree: [{ path: release, type: "tree", sha: "release" }] }],
     ["/git/trees/release?recursive=1", { tree: [{ path: "schemas/Room_1_0_0.xsd", type: "blob", mode: "100644" }] }],
     ["/git/trees/later-release?recursive=1", { tree: [{ path: "schemas/Rate_1_0_0.xsd", type: "blob", mode: "100644" }] }],
   ]);
@@ -29,8 +40,16 @@ async function mockRelease(page) {
     const json = responses.get(route.request().url().slice(api.length));
     await route.fulfill({ status: json ? 200 : 404, json: json || {}, headers: { "access-control-allow-origin": "*" } });
   });
-  await page.route("https://raw.githubusercontent.com/OpenTravel/OpenTravel-Specifications/**", (route) =>
-    route.fulfill({ body: xsd, headers: { "access-control-allow-origin": "*" } }));
+  const publishedFiles = new Set([
+    `/revision/${releasePath}/${release}/schemas/Room_1_0_0.xsd`,
+    `/revision/${releasePath}/${laterRelease}/schemas/Rate_1_0_0.xsd`,
+    `/${archive}/OTA2.0/${release}/schemas/Room_1_0_0.xsd`,
+  ]);
+  const raw = "https://raw.githubusercontent.com/" + repository;
+  await page.route(raw + "/**", (route) => {
+    const exists = publishedFiles.has(route.request().url().slice(raw.length));
+    return route.fulfill({ status: exists ? 200 : 404, body: exists ? xsd : "", headers: { "access-control-allow-origin": "*" } });
+  });
 }
 
 async function localSnapshot(root) {

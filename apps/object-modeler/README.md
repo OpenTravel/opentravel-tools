@@ -1,6 +1,6 @@
 # OpenTravel Object Modeler
 
-OpenTravel Object Modeler is the local successor to DEx for editing OpenTravel 2.0 authoring libraries. Use it to create draft versions, compare changes, document use cases, and build publication candidates. It works from a local snapshot of the editable `.otm` libraries. The authoring snapshot, release profiles and publications are supplied separately.
+OpenTravel Object Modeler is the local successor to DEx for editing OpenTravel 2.0 authoring libraries. Use it to create draft versions, compare changes, document use cases, and build publication candidates. It works from a local snapshot of the editable `.otm` libraries. Use a separately supplied snapshot for `--source`. The [specifications repository's source directory](https://github.com/OpenTravel/opentravel-specifications/tree/main/object-model/OTA2.0/source) is reserved for a future approved publication of the authored libraries.
 
 ## Run locally
 
@@ -40,7 +40,11 @@ python -m modeler --source /path/to/authoring-snapshot --work work/my-draft \
 python -m modeler diff /path/to/previous.otm /path/to/current.otm
 ```
 
-Apply the patch to a branch in the model repository from the same baseline and relative paths. Review it with `git apply --check` before applying and opening a PR.
+The review patch uses paths relative to the authored source root, such as `OTM/Common/...`. From the same baseline, run `git apply --check` before applying it. For a future specifications checkout with authored libraries under `object-model/OTA2.0/source/`, run this check from the checkout root and use the same directory prefix when applying the patch.
+
+```sh
+git apply --check --directory=object-model/OTA2.0/source /path/to/model.patch
+```
 
 ## Export and validate
 
@@ -65,7 +69,7 @@ python -m modeler --source /path/to/authoring-snapshot --work work/my-draft \
 python -m modeler check exports/example-release --independent-xml
 ```
 
-Pass `serve --reference /path/to/previous-publication` to enable the compatibility export. It overlays supported annotation edits on that publication. Structural changes require a source publication. Browser exports default to `exports/`. Use `serve --exports /path/to/exports` to choose a different folder.
+Pass `serve --reference /path/to/previous-publication` to enable the compatibility export. For a published OTA 2.0 release in a specifications checkout, use the release folder under `object-model/OTA2.0/releases/` as that reference. It overlays supported annotation edits on that publication. Structural changes require a source publication. Browser exports default to `exports/`. Use `serve --exports /path/to/exports` to choose a different folder.
 
 Source publications and compatibility exports write API descriptions as OpenAPI 3.2.1 JSON in the `openapi/` folders. Both the embedded `.defs.openapi` documents and the `.openapi` documents with companion schemas are supported. The companion schemas declare their own JSON Schema dialect. Swagger remains available for consumers of the older format.
 
