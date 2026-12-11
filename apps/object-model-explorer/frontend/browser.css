@@ -188,7 +188,7 @@ button, input, select { font: inherit; }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin: 0 0 28px; }
 .page-title { min-width: 0; }
 h1, h2 { color: var(--navy); line-height: 1.2; overflow-wrap: anywhere; }
-h1 { margin: 0; font-size: clamp(1.9rem, 3.25vw, 2.7rem); font-weight: 690; letter-spacing: -0.045em; }
+h1 { margin: 0; font-size: clamp(1.9rem, 3.25vw, 2.7rem); font-weight: 400; letter-spacing: -0.045em; }
 h2 { margin: 0; font-size: 1.17rem; font-weight: 680; letter-spacing: -0.012em; }
 .page-kicker { margin: 0 0 5px; color: var(--accent); font-weight: 660; font-size: 0.86rem; }
 .page-description { margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; }
