@@ -4,6 +4,8 @@ Explore OpenTravel model libraries and published XML and JSON schemas. The Explo
 
 Originally developed by inHotel and contributed to OpenTravel Alliance. For commercial implementation and support, [contact inHotel](https://inhotel.io).
 
+See the [changelog](../../CHANGELOG.md) for release notes.
+
 ## Choose a model source
 
 Open the [hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/) or open `frontend/explore.html` from a local checkout.
