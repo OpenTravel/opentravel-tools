@@ -76,6 +76,8 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   expect(await license.body()).toEqual(await readFile(join(app, "../../LICENSE.txt")));
   const notice = await page.request.get(site + "/explorer/NOTICE.txt");
   expect(await notice.body()).toEqual(await readFile(join(app, "../../NOTICE.txt")));
+  const vendors = await page.request.get(site + "/explorer/THIRD-PARTY-LICENSES.txt");
+  expect(await vendors.text()).toContain("scheduler\nMIT License");
 });
 
 test("opens and filters authored libraries through the local picker", async ({ page }, info) => {

@@ -52,3 +52,5 @@ python3 -B -m unittest discover -p 'test_build.py'
 ```
 
 The **Object Model Explorer Pages** workflow builds and tests pull requests. With **GitHub Actions** selected as the Pages source, pushes to `main` publish the static site and keep the Explorer at `/explorer/`. The site contains the application and loads models from the selected source at runtime.
+
+The Pages and offline builds include `THIRD-PARTY-LICENSES.txt` alongside the project license and notice.

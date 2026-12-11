@@ -172,7 +172,7 @@ def build(repository, capture, frontend=TOOL_DIR / 'dist-offline'):
     data = prepare_data(repository, capture)
     if not data['libraries']:
         raise ValueError(f'No versioned OTM libraries found in {repository}')
-    asset_names = ('browser.css', 'explorer.js', 'favicon.svg', 'LICENSE.txt', 'NOTICE.txt')
+    asset_names = ('browser.css', 'explorer.js', 'favicon.svg', 'LICENSE.txt', 'NOTICE.txt', 'THIRD-PARTY-LICENSES.txt')
     if not all((frontend / name).is_file() for name in asset_names):
         raise ValueError(f'Offline frontend assets are missing in {frontend}. Run npm run build:offline.')
     assets = {name: (frontend / name).read_bytes() for name in asset_names}

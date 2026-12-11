@@ -54,6 +54,7 @@ class OfflineBuildTest(unittest.TestCase):
             (frontend / name).write_text(name, encoding='utf-8')
         logo = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 83"/>'
         (frontend / 'favicon.svg').write_bytes(logo)
+        (frontend / 'THIRD-PARTY-LICENSES.txt').write_text('Vendor license', encoding='utf-8')
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE.txt', 'NOTICE.txt'):
             (frontend / name).write_bytes((tools_root / name).read_bytes())
@@ -69,6 +70,7 @@ class OfflineBuildTest(unittest.TestCase):
         self.assertIn('src="explorer.js"', (console / 'explore.html').read_text())
         self.assertNotIn('type="module"', (console / 'explore.html').read_text())
         self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
+        self.assertEqual((console / 'THIRD-PARTY-LICENSES.txt').read_text(), 'Vendor license')
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE', 'NOTICE'):
             self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / f'{name}.txt').read_bytes())

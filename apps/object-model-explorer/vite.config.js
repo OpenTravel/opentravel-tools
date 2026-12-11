@@ -1,10 +1,21 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const here = (relative) => fileURLToPath(new URL(relative, import.meta.url));
-const documents = ["LICENSE.txt", "NOTICE.txt"];
+const require = createRequire(import.meta.url);
+const documents = ["LICENSE.txt", "NOTICE.txt", "THIRD-PARTY-LICENSES.txt"];
+
+function readDocument(name) {
+  if (name !== "THIRD-PARTY-LICENSES.txt") return readFileSync(here("../../" + name));
+  return ["react", "react-dom", "scheduler"].map((packageName) => {
+    const metadata = require.resolve(packageName + "/package.json");
+    return packageName + "\n" + readFileSync(join(dirname(metadata), "LICENSE"), "utf8").trimEnd();
+  }).join("\n\n") + "\n";
+}
 
 function releaseFiles(offline) {
   return {
@@ -14,12 +25,12 @@ function releaseFiles(offline) {
         const name = request.url?.split("?")[0].slice(1);
         if (!documents.includes(name)) return next();
         response.setHeader("Content-Type", "text/plain; charset=utf-8");
-        response.end(readFileSync(here("../../" + name)));
+        response.end(readDocument(name));
       });
     },
     generateBundle() {
       for (const name of documents) {
-        this.emitFile({ type: "asset", fileName: name, source: readFileSync(here("../../" + name)) });
+        this.emitFile({ type: "asset", fileName: name, source: readDocument(name) });
       }
       if (offline) {
         this.emitFile({ type: "asset", fileName: "favicon.svg", source: readFileSync(here("./frontend/favicon.svg")) });
@@ -39,6 +50,7 @@ export default defineConfig(({ mode }) => {
       lib: { entry: here("./frontend/main.jsx"), name: "OpenTravelExplorer", formats: ["iife"],
         fileName: () => "explorer.js", cssFileName: "browser" },
     } : {
+      modulePreload: { polyfill: false },
       rolldownOptions: { input: { launcher: here("./index.html"), explorer: here("./explore.html") } },
     },
   };
