@@ -75,6 +75,30 @@ class WorkspaceTest(unittest.TestCase):
         run(["git", "apply", str(patch_file)], cwd=self.workspace.source, check=True, capture_output=True)
         self.assertEqual(self.workspace.data(LIBRARY), path.read_bytes())
 
+    def test_review_patch_applies_to_nested_specifications_source(self):
+        checkout = self.root / "specifications"
+        source_directory = Path("object-model/OTA2.0/source")
+        family = checkout / source_directory.parent
+        family.mkdir(parents=True)
+        workspace = fixture(family, self.workspace.schemas)
+        workspace.annotate(LIBRARY, ENTITY, [], "Updated annotation.", [], workspace.digest(LIBRARY))
+        workspace.add_note({
+            "library": LIBRARY, "entity": ENTITY, "title": "Annotation update",
+            "use_case": "Explain the identifier used by this object.",
+            "links": ["https://example.org/issues/1"], "examples": [],
+        })
+
+        patch_file = self.root / "nested-review.patch"
+        patch_file.write_bytes(patch(workspace))
+        run(["git", "init", "-q"], cwd=checkout, check=True)
+        directory = f"--directory={source_directory.as_posix()}"
+        run(["git", "apply", "--check", directory, str(patch_file)], cwd=checkout, check=True, capture_output=True)
+        run(["git", "apply", directory, str(patch_file)], cwd=checkout, check=True, capture_output=True)
+
+        self.assertEqual(workspace.data(LIBRARY), (checkout / source_directory / LIBRARY).read_bytes())
+        edit_notes = workspace.work / "modeler-changes.json"
+        self.assertEqual(edit_notes.read_bytes(), (checkout / source_directory / edit_notes.name).read_bytes())
+
     def test_publication_uses_the_revision_sent_to_the_compiler(self):
         self.workspace.annotate(LIBRARY, ENTITY, [], "Before compiler launch.", [], self.workspace.digest(LIBRARY))
         compiler = self.root / "compiler"

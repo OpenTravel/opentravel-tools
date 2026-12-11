@@ -10,8 +10,8 @@ See the [changelog](../../CHANGELOG.md) for release notes.
 
 Open the [hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/).
 
-- **OpenTravel.** Lists the immediate release folders in [OpenTravel Specifications](https://github.com/OpenTravel/OpenTravel-Specifications/tree/master/OTA2.0). Choose a folder to load its model. The repository root is set by `OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY` in [`config.js`](frontend/config.js).
-- **Custom URL.** Paste a public GitHub link to a repository, folder, or model file, then select the paper-plane button or press Enter. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. If you reach GitHub’s public API rate limit, use a downloaded folder.
+- **OpenTravel.** Lists published release folders in [OpenTravel Specifications](https://github.com/OpenTravel/opentravel-specifications/tree/main/object-model/OTA2.0/releases). Choose a folder to browse its published schemas. The repository root is set by `OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY` in [`config.js`](frontend/config.js).
+- **Custom URL.** Paste a public GitHub link to a repository, folder, or model file, then select the paper-plane button or press Enter. Branches and tags resolve to one commit per load. A full commit SHA gives a repeatable source. For a link using the old release path, use the [pre-migration revision](https://github.com/OpenTravel/opentravel-specifications/tree/28dcc880acf2d22a8a5e93d20174971080b6846c/OTA2.0). If you reach GitHub’s public API rate limit, use a downloaded folder.
 - **Local folder.** Choose an extracted publication or a directory containing `.otm`, `.xsd`, or `.schema.json` files. Use a browser with folder-picker support. Local files are read in the browser and are never uploaded.
 
 Use **Change model source** in the toolbar to choose another model after opening one. Refreshing the page opens the source picker.
