@@ -77,6 +77,9 @@ button, input, select { font: inherit; }
 .source-panel {
   box-sizing: border-box;
   width: min(100%, 510px);
+  block-size: 23rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
   padding: clamp(19px, 4vw, 32px);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -326,7 +329,7 @@ pre { margin: 0; }
   .brand-name { padding-inline-start: 9px; }
   .masthead-actions { gap: 6px; }
   .snapshot-label { display: none; }
-  .workspace { display: block; }
+  .workspace.with-namespaces { grid-template-columns: minmax(0, 1fr); }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 15px; }
   .namespace-menu > summary { margin: 2px 0; }
   .namespace-tree { max-height: 190px; overflow: auto; margin-top: 7px; padding: 1px 4px 3px; }
