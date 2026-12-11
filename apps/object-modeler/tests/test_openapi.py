@@ -171,6 +171,13 @@ class OpenAPIExportTest(unittest.TestCase):
                 document["paths"]["/other-rates/{id}"]["get"]["parameters"][0]["name"] = "id"
             elif case == "standalone discriminator":
                 document["components"]["schemas"]["Rate"]["discriminator"] = {"propertyName": "@type"}
+            elif case == "optional discriminator without mapping":
+                document["components"]["schemas"]["Base"].pop("required")
+            elif case == "duplicate path template":
+                document["paths"]["/rates/{id}"] = deepcopy(document["paths"]["/rates/{code}"])
+                duplicate = document["paths"]["/rates/{id}"]["get"]
+                duplicate["operationId"] = "getRateById"
+                duplicate["parameters"][0]["name"] = "id"
 
         reference = self.root / "reference"
         output = self.root / "output"
@@ -184,6 +191,8 @@ class OpenAPIExportTest(unittest.TestCase):
             ("missing path parameter", "Path parameter"),
             ("duplicate operation ID", "is not unique"),
             ("standalone discriminator", "discriminator requires schema composition"),
+            ("optional discriminator without mapping", "requires defaultMapping"),
+            ("duplicate path template", "Path template matches another path"),
         ]:
             with self.subTest(case=case):
                 invalid = deepcopy(document)
@@ -193,6 +202,79 @@ class OpenAPIExportTest(unittest.TestCase):
                 findings = report["errors"]["API conformance"]
                 self.assertTrue(any(finding["file"] == EMBEDDED_PATH and expected in finding["message"]
                                     for finding in findings), findings)
+
+    def test_compatibility_export_upgrades_existing_31_and_320_documents(self):
+        reference = self.root / "reference"
+        output = self.root / "output"
+        for name, version, dialect in [
+            ("v31.openapi", "3.1.2", "https://spec.openapis.org/oas/3.1/dialect/base"),
+            ("v32.openapi", "3.2.0", "https://spec.openapis.org/oas/3.2/dialect/2025-09-17"),
+        ]:
+            document = api("#/components/schemas/Rate")
+            document["openapi"] = version
+            document["jsonSchemaDialect"] = dialect
+            document["components"] = {"schemas": {"Rate": {"type": "number", "exclusiveMinimum": 0}}}
+            document["paths"]["/rates/{code}"]["get"]["parameters"].pop(1)
+            write(reference / name, document)
+
+        _, report = compatibility_export(self.workspace, reference, output)
+        self.assertEqual({}, report["errors"])
+        for file in output.glob("*.openapi"):
+            document = load_json(file)
+            self.assertEqual("3.2.1", document["openapi"])
+            self.assertEqual("https://spec.openapis.org/oas/3.2/dialect/2026-02-26",
+                             document["jsonSchemaDialect"])
+            self.assertEqual({"type": "number", "exclusiveMinimum": 0},
+                             document["components"]["schemas"]["Rate"])
+
+    def test_role_aware_references_block_invalid_responses_discriminators_and_links(self):
+        reference = self.root / "reference"
+        output = self.root / "output"
+        compiler_output(reference)
+        file = reference / EMBEDDED_PATH
+        baseline = load_json(file)
+        for case, diagnostic in (
+            ("wrong response target", "Expected an OpenAPI response object"),
+            ("missing discriminator target", "#/components/schemas/Missing"),
+            ("missing operation target", "#/paths/~1missing/get"),
+            ("missing link operation ID", "Link operationId does not identify an operation"),
+        ):
+            with self.subTest(case=case):
+                document = deepcopy(baseline)
+                operation = document["paths"]["/rates/{code}"]["get"]
+                if case == "wrong response target":
+                    operation["responses"]["200"] = {"$ref": "#/components/schemas/Rate"}
+                elif case == "missing discriminator target":
+                    document["components"]["schemas"]["Base"]["discriminator"]["mapping"] = {
+                        "missing": "Missing",
+                    }
+                else:
+                    link = ({"operationRef": "#/paths/~1missing/get"} if case == "missing operation target"
+                            else {"operationId": "missing"})
+                    operation["responses"]["200"]["links"] = {"other": link}
+                write(file, document)
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    compatibility_export(self.workspace, reference, output)
+                self.assertFalse(output.exists())
+
+    def test_valid_response_and_operation_references_resolve(self):
+        reference = self.root / "reference"
+        output = self.root / "output"
+        compiler_output(reference)
+        file = reference / EMBEDDED_PATH
+        document = load_json(file)
+        operation = document["paths"]["/rates/{code}"]["get"]
+        response = operation["responses"]["200"]
+        response["links"] = {
+            "same": {"operationRef": "#/paths/~1rates~1%7Bcode%7D/get"},
+        }
+        document["paths"]["x-path-metadata"] = deepcopy(PAYLOAD)
+        operation["responses"]["x-response-metadata"] = deepcopy(PAYLOAD)
+        document["components"]["responses"] = {"x-rate": response}
+        operation["responses"]["200"] = {"$ref": "#/components/responses/x-rate"}
+        write(file, document)
+        _, report = compatibility_export(self.workspace, reference, output)
+        self.assertEqual({}, report["errors"])
 
     def test_quality_checks_openapi_32_query_operations(self):
         versioned = api("#/components/schemas/Rate")

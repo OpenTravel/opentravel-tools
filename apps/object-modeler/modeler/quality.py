@@ -158,6 +158,43 @@ def inspect(root, review=None, independent_xml=False, *, require_current_openapi
             raise ValueError(f"Reference is outside the package or has no JSON target: {uri}")
         return objects[path]
 
+    api_roles = {}
+
+    def resolve_typed_reference(origin, ref, kind):
+        seen = set()
+        while True:
+            target, fragment = local_target(root, origin, ref)
+            if target is None:
+                raise ValueError(f"Remote reference has no offline resolution: {ref}")
+            dependencies[origin].add(target)
+            if target not in objects:
+                raise ValueError("Missing JSON target")
+            resolved = pointer(objects[target], fragment)
+            if kind == "schema":
+                if not isinstance(resolved, (dict, bool)):
+                    raise ValueError("Expected a JSON Schema")
+                if target.suffix == ".openapi":
+                    if target not in api_roles:
+                        api_roles[target] = {id(node): role for role, node in openapi.nodes(objects[target])}
+                    role = api_roles[target].get(id(resolved))
+                    if role is not None and role != "schema":
+                        raise ValueError(f"Expected a Schema Object, found {role}")
+                return
+
+            error = next(openapi.reference_validator(kind).iter_errors(resolved), None)
+            if error is not None:
+                raise ValueError(f"Expected an OpenAPI {kind} object: {error.message}")
+            if not isinstance(resolved, dict) or "$ref" not in resolved:
+                return
+            address = target, fragment
+            if address in seen:
+                if kind == "path":
+                    # Path Item Objects can contribute operations alongside a reference.
+                    return
+                raise ValueError(f"Cyclic OpenAPI {kind} reference")
+            seen.add(address)
+            origin, ref = target, resolved["$ref"]
+
     for file, document in objects.items():
         if file.name.endswith(".schema.json"):
             counts["JSON metaschema"] += 1
@@ -183,15 +220,27 @@ def inspect(root, review=None, independent_xml=False, *, require_current_openapi
         if not (file.name.endswith(".schema.json") or file.suffix in {".openapi", ".swagger"}):
             continue
         is_current_api = file in current_apis
-        nodes = ([node for _, node in openapi.nodes(document)] if is_current_api
-                 else list(mappings(document)))
-        xml_extensions = [node["x-xml-schema"] for node in nodes
+        nodes = (list(openapi.nodes(document)) if is_current_api
+                 else [("", node) for node in mappings(document)])
+        xml_extensions = [node["x-xml-schema"] for _, node in nodes
                           if isinstance(node.get("x-xml-schema"), dict)]
         xml_ids = {id(node) for node in xml_extensions}
         if is_current_api:
-            nodes.extend(xml_extensions)
-        for node in nodes:
-            for key in {"$ref", "$xml-ref", "$dynamicRef"} & node.keys():
+            nodes.extend(("", extension) for extension in xml_extensions)
+        for kind, node in nodes:
+            typed = list(openapi.role_references(kind, node))
+            if kind == "schema" and "$ref" in node:
+                typed.append(("schema", node["$ref"]))
+            for expected, ref in typed:
+                counts["Local references"] += 1
+                try:
+                    resolve_typed_reference(file, ref, expected)
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+                    fail("Local references", file, f"{ref} ({exc})")
+            keys = {"$xml-ref", "$dynamicRef"}
+            if kind not in openapi.REFERENCE_TYPES and kind != "schema":
+                keys.add("$ref")
+            for key in keys & node.keys():
                 ref = node[key]
                 counts["Local references"] += 1
                 try:

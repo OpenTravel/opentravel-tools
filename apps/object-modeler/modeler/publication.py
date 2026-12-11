@@ -411,7 +411,7 @@ def _compatibility_export(workspace, reference, output):
         fixtures = compatibility_fixtures(stage, notes)
         (stage / "example-manifest.json").write_bytes(json_bytes(fixtures))
         notes_html(stage, notes, fixtures, "Compatibility export of the supplied publication. "
-                   "The original artifacts are retained with scoped annotation and reference repairs.")
+                   "Includes scoped annotation and reference repairs and OpenAPI 3.2.1 descriptions.")
         locations = [(folder, list(folder.glob("*.schema.json")), list(folder.glob("*.xsd")))
                      for folder in [*stage.glob("*/json"), *stage.glob("*/schemas")]]
         documentation(stage, "OpenTravel compatibility candidate", locations)
