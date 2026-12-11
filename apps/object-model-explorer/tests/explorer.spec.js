@@ -76,6 +76,14 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   expect(await license.body()).toEqual(await readFile(join(app, "../../LICENSE.txt")));
   const notice = await page.request.get(site + "/explorer/NOTICE.txt");
   expect(await notice.body()).toEqual(await readFile(join(app, "../../NOTICE.txt")));
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Changelog" });
+  const popup = page.waitForEvent("popup");
+  await link.click();
+  const changelog = await popup;
+  await expect(changelog).toHaveURL(site + "/explorer/CHANGELOG.txt");
+  await expect(changelog.locator("body")).toContainText("OpenTravel OTM Library Repository");
+  const document = await page.request.get(changelog.url());
+  expect(await document.body()).toEqual(await readFile(join(app, "../../CHANGELOG.md")));
   const vendors = await page.request.get(site + "/explorer/THIRD-PARTY-LICENSES.txt");
   expect(await vendors.text()).toContain("scheduler\nMIT License");
 });
@@ -106,6 +114,10 @@ test("opens the Python offline export directly from disk", async ({ page }, info
   execFileSync("python3", [join(app, "build.py"), "--repository", repository]);
   await page.goto(pathToFileURL(join(repository, "index.html")).href);
   await expect(page.locator("#snapshot-label")).toHaveText("Local snapshot");
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Changelog" }).click();
+  const changelog = await popup;
+  await expect(changelog.locator("body")).toContainText("OpenTravel OTM Library Repository");
   await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();

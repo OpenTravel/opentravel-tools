@@ -227,6 +227,7 @@ export default function App() {
     <footer className="site-footer">
       <a href="LICENSE.txt" target="_blank" rel="noopener">License</a>
       <a href="NOTICE.txt" target="_blank" rel="noopener">Notice</a>
+      <a href="CHANGELOG.txt" target="_blank" rel="noopener">Changelog</a>
     </footer>
   </>;
 }

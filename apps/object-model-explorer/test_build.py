@@ -58,6 +58,7 @@ class OfflineBuildTest(unittest.TestCase):
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE.txt', 'NOTICE.txt'):
             (frontend / name).write_bytes((tools_root / name).read_bytes())
+        (frontend / 'CHANGELOG.txt').write_bytes((tools_root / 'CHANGELOG.md').read_bytes())
         snapshot_license = self.root / 'LICENSE'
         snapshot_license.write_text('Model snapshot license', encoding='utf-8')
         build(self.root, {}, frontend)
@@ -71,6 +72,7 @@ class OfflineBuildTest(unittest.TestCase):
         self.assertNotIn('type="module"', (console / 'explore.html').read_text())
         self.assertEqual((console / 'favicon.svg').read_bytes(), logo)
         self.assertEqual((console / 'THIRD-PARTY-LICENSES.txt').read_text(), 'Vendor license')
+        self.assertEqual((console / 'CHANGELOG.txt').read_bytes(), (tools_root / 'CHANGELOG.md').read_bytes())
         tools_root = Path(__file__).resolve().parents[2]
         for name in ('LICENSE', 'NOTICE'):
             self.assertEqual((console / f'{name}.txt').read_bytes(), (tools_root / f'{name}.txt').read_bytes())
