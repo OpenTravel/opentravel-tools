@@ -1,0 +1,15 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.venv*/
+__pycache__/
+.cache/
+/source/
+/work/
+/exports/
+*.otm
+*.otp
+*.osr
+modeler-changes.json
+*.egg-info/

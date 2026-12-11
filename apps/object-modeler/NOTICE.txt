@@ -1,0 +1,4 @@
+OpenTravel Object Modeler
+
+The OpenTravel Object Modeler includes software originally developed by
+inHotel (https://inhotel.io) and contributed to OpenTravel Alliance.
