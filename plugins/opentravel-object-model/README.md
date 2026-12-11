@@ -4,6 +4,20 @@ Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contra
 
 ## Install
 
+### Ask your coding agent to install
+
+Open the project where you want to use the skills, then paste this prompt into your agent. Replace the bracketed choices.
+
+```text
+Follow the installation guide at https://github.com/OpenTravel/opentravel-tools/tree/main/plugins/opentravel-object-model#install.
+
+I'm using [Claude Code, Codex, GitHub Copilot, Cursor, or another compatible agent].
+Install [the full Codex plugin, or the individual skills I name]. For individual
+skills, use this project's skills directory and include the shared CLI and
+supporting files. Check whether the requested skills are discoverable and tell me
+if I need to start a new session.
+```
+
 ### Install individual skills
 
 Choose a project skills directory for your agent and a definition from the [canonical skills directory](https://github.com/OpenTravel/opentravel-tools/tree/main/skills).
