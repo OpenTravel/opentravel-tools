@@ -185,7 +185,8 @@ class ReleasePreview:
         return {"number": pull["number"], "title": pull["title"],
                 "url": f"https://github.com/{self.repository}/pull/{pull['number']}",
                 "reviewUrl": f"https://github.com/{self.repository}/pull/{pull['number']}/files",
-                "state": "merged" if pull.get("merged_at") else pull["state"]}
+                "state": "merged" if pull.get("merged_at") else pull["state"],
+                "mergeSha": pull.get("merge_commit_sha") if pull.get("merged_at") else None}
 
     def _checks(self, candidate):
         try:

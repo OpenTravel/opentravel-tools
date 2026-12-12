@@ -159,6 +159,37 @@ def draft_notes(repository, baseline, candidate, edition, profile_data, *, scope
     return markdown.decode("utf-8"), metadata
 
 
+def notes_preview(github, profile_path, scope, issue_repository):
+    """Adapt the edition's integrated preview to the notes renderer."""
+    def render(_previous, candidate, report):
+        if report["candidate"]["pull"] is not None:
+            return None
+        if profile_path is None:
+            return {"error": "Configure a release profile to preview draft release notes."}
+        index = {}
+        for issue in report["plan"]:
+            links = []
+            for pull in issue["pulls"]:
+                if not pull.get("mergeSha"):
+                    continue
+                try:
+                    require_ancestor(github.checkout, pull["mergeSha"], candidate)
+                except ValueError:
+                    continue
+                links.append(pull["url"])
+            index[issue["url"]] = links
+        try:
+            markdown, metadata = draft_notes(
+                github.checkout, github.baseline, candidate, github.edition, profile_path.read_bytes(),
+                scope=scope, pr_index=index, issue_repository=issue_repository,
+            )
+        except (OSError, TypeError, ValueError) as exc:
+            return {"error": str(exc)}
+        return {"markdown": markdown, "metadata": metadata}
+
+    return render
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", type=Path, required=True, help="Local authored-source Git clone")

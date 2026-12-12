@@ -14,7 +14,12 @@ python -m modeler.release_notes \
   --pr-index /path/to/reviewed-prs.json --output /path/to/draft-output
 ```
 
-Review **Release notes** alongside the model preview. Commit editorial changes
+Open **Release preview** on the integrated edition to read **Draft release notes**.
+Start the Modeler with the edition's `--profile` and set
+`--github-publication-scope incremental` for an incremental edition. The
+preview includes reviewed PRs whose merge commit is present in that candidate.
+
+Review the Markdown alongside the model preview. Commit editorial changes
 to `RELEASE-NOTES.md` on the GitHub promotion PR so reviewers can see the exact
 wording. Resolve any missing records, dependencies or PR links before sign-off.
 Run the same command with `--reviewed /path/to/reviewed/RELEASE-NOTES.md`,

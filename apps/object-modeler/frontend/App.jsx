@@ -239,7 +239,20 @@ export default function App() {
         </main>
       </div>
       {view === "review" && <Review revision={revision} onRemove={(note) => openDialog("remove-note", note)} />}
-      {view === "release-preview" && <ReleasePreview />}
+      {view === "release-preview" && <ReleasePreview renderDraftNotes={(notes) => notes && (
+        <section className="review-group">
+          <h2>Draft release notes</h2>
+          {notes.error ? <p role="alert" className="error">{notes.error}</p> : (
+            <>
+              {notes.metadata.warnings.length > 0 && (
+                <ul>{notes.metadata.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+              )}
+              <pre className="release-notes-markdown">{notes.markdown.split("\n")
+                .filter((line) => !line.startsWith("<!-- OTA2 candidate ")).join("\n")}</pre>
+            </>
+          )}
+        </section>
+      )} />}
       {notice && (
         <div className={notice.error ? "notice notice-error" : "notice"}>
           <span role={notice.error ? "alert" : "status"}>{notice.message}</span>

@@ -44,6 +44,8 @@ def main():
     web.add_argument("--github-assessment", type=Path, help="Candidate assessment.json for release preview")
     web.add_argument("--github-release-manifest", type=Path, help="Published edition manifest for release preview")
     web.add_argument("--github-preview-issue-repo", help="Alternative issue repository for a synthetic preview")
+    web.add_argument("--github-publication-scope", choices=("full", "incremental"), default="full",
+                     help="Scope for the GitHub edition's draft release notes")
     baseline = commands.add_parser("verify-baseline", help="Verify an edition-tagged authored source")
     baseline.add_argument("descriptor", type=Path)
     baseline.add_argument("--checkout", type=Path, required=True)
@@ -124,14 +126,16 @@ def main():
                     raise ValueError("Supply GitHub checkout, baseline descriptor and edition together")
                 from .github_workspace import GitHubWorkspace
                 from .release_preview import ReleasePreview
+                from .release_notes import notes_preview
                 from .traceability import SPECIFICATIONS_REPOSITORY
 
                 github = GitHubWorkspace(args.github_checkout, SourceBaseline.read(args.github_baseline),
                                           args.github_edition, args.work, args.model_schemas, args.github_remote)
+                issue_repository = args.github_preview_issue_repo or SPECIFICATIONS_REPOSITORY
                 release_preview = ReleasePreview(
                     github, assessment=args.github_assessment, published_manifest=args.github_release_manifest,
-                    release_profile=args.profile,
-                    issue_repository=args.github_preview_issue_repo or SPECIFICATIONS_REPOSITORY,
+                    release_profile=args.profile, issue_repository=issue_repository,
+                    draft_notes=notes_preview(github, args.profile, args.github_publication_scope, issue_repository),
                 )
             workspace = None if github else Workspace(args.source, args.work, args.model_schemas)
             serve(workspace, args.port, reference=args.reference, release_profile=args.profile,

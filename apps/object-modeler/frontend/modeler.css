@@ -240,3 +240,8 @@ pre { background: var(--sidebar); padding: .7rem; border-radius: .55rem; margin:
   .inspector-section + .inspector-section { border-top: 1px solid var(--line); }
   .diff-values { grid-template-columns: 1fr; }
 }
+
+.release-notes-markdown {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

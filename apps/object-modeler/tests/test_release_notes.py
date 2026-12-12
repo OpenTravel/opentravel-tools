@@ -5,11 +5,12 @@ import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 from fixtures import LIBRARY, fixture
 from modeler.github_source import SourceBaseline, git
-from modeler.release_notes import draft_notes
+from modeler.release_notes import draft_notes, notes_preview
 from modeler.traceability import SPECIFICATIONS_REPOSITORY, pack_change_record, record_path
 
 
@@ -86,3 +87,17 @@ class ReleaseNotesTests(unittest.TestCase):
             self.draft(reviewed=reviewed, draft_metadata={**provenance, "candidate_sha": self.baseline.commit})
         with self.assertRaisesRegex(ValueError, "original candidate and profile marker"):
             self.draft(reviewed=b"# Stale notes", draft_metadata=provenance)
+
+    def test_preview_uses_only_pull_requests_in_its_integrated_commit(self):
+        configured = self.repo / "edition-profile.json"
+        configured.write_bytes(self.profile)
+        github = SimpleNamespace(checkout=self.repo, baseline=self.baseline, edition="pilot-2")
+        render = notes_preview(github, configured, "incremental", SPECIFICATIONS_REPOSITORY)
+        report = {"candidate": {"pull": None}, "plan": [{"url": self.issue, "pulls": [
+            {"url": self.prs[0], "mergeSha": self.candidate},
+            {"url": self.prs[1], "mergeSha": "0" * 40},
+        ]}]}
+        notes = render(self.baseline.commit, self.candidate, report)
+        self.assertEqual(notes["metadata"]["issues"][0]["prs"], [self.prs[0]])
+        report["candidate"]["pull"] = {"number": 9}
+        self.assertIsNone(render(self.baseline.commit, self.candidate, report))

@@ -36,6 +36,8 @@ See [editing a GitHub model-change issue](docs/github-workspace.md) for the loca
 
 [Preview a release candidate](docs/github/release-preview.md) to inspect the integration branch or an individual pull request.
 
+See [draft release notes](docs/release-notes.md) for preview and review.
+
 ## Review model changes
 
 Use the [model change issue contract](docs/github/traceability.md) for issue-linked pull requests to the specifications repository.
