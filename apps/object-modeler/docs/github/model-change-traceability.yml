@@ -1,0 +1,43 @@
+name: Model change traceability
+
+on:
+  pull_request:
+    branches: ['next/**']
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  traceability:
+    name: Check model change traceability
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out proposed merge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out trusted Modeler validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OpenTravel/opentravel-tools
+          ref: REPLACE_WITH_REVIEWED_OPENTRAVEL_TOOLS_SHA
+          path: trusted-tools
+          persist-credentials: false
+      - name: Check traceability with current GitHub metadata
+        shell: bash
+        working-directory: trusted-tools/apps/object-modeler
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_PR_NUMBER: ${{ github.event.pull_request.number }}
+          MODEL_MERGE_SHA: ${{ github.sha }}
+        run: |
+          python3 -B -m modeler.traceability_actions \
+            --checkout "$GITHUB_WORKSPACE/candidate" --repository "$GITHUB_REPOSITORY" \
+            --pr "$MODEL_PR_NUMBER" --merge-sha "$MODEL_MERGE_SHA" \
+            --source-root object-model/OTA2.0/source

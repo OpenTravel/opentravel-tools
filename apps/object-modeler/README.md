@@ -34,6 +34,8 @@ See [source baselines and release branches](docs/source-baselines.md) for the Gi
 
 ## Review model changes
 
+Use the [model change issue contract](docs/github/traceability.md) for issue-linked pull requests to the specifications repository.
+
 Use **Review** to inspect edits and download a Git patch. The CLI can also write a proposed PR description and compare versions, projects, or model directories.
 
 ```sh
