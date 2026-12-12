@@ -7,6 +7,7 @@ from lxml import etree as ET
 
 from .compile import compile_preview
 from .editorial import overview_source
+from .github_source import SourceBaseline, verify_baseline
 from .model import SCHEMAS, SOURCE, TOOL, Workspace, json_bytes, validate
 from .publication import compatibility_export
 from .quality import inspect, load_json
@@ -36,6 +37,11 @@ def main():
     web.add_argument("--profile", type=Path, help="Offer a named publication profile in the editor")
     web.add_argument("--compiler-lib", type=Path, default=DEFAULT_COMPILER)
     web.add_argument("--exports", type=Path, default=TOOL / "exports")
+    baseline = commands.add_parser("verify-baseline", help="Verify an edition-tagged authored source")
+    baseline.add_argument("descriptor", type=Path)
+    baseline.add_argument("--checkout", type=Path, required=True)
+    baseline.add_argument("--remote", default="origin", help="Remote for the canonical repository")
+    baseline.add_argument("--edition", help="Also verify the fetched integration branch for this edition")
     check = commands.add_parser("validate-library", help="Validate the current editable OTM file")
     check.add_argument("library")
 
@@ -85,6 +91,10 @@ def main():
     project.add_argument("libraries", nargs="+")
     args = parser.parse_args()
     try:
+        if args.command == "verify-baseline":
+            emit(verify_baseline(args.checkout, SourceBaseline.read(args.descriptor),
+                                 args.remote, args.edition))
+            return 0
         if args.command == "check":
             reviewed = load_json(args.review) if args.review else None
             result = inspect(args.publication, reviewed, args.independent_xml or args.require_release)

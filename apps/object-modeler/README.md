@@ -30,6 +30,8 @@ The server listens on loopback and serves the Vite build and Python API together
 
 Drafts live in `--work`. Saving validates a draft library against its original LibraryModel format and leaves the source file intact, including libraries marked Final. **Create version** makes a new Draft version with a predecessor link. Use **Log release note** to record a use case, issue links, and optional JSON or XML examples. Keep `modeler-changes.json` with the draft when you move a change into the model repository.
 
+See [source baselines and release branches](docs/source-baselines.md) for the GitHub edition workflow.
+
 ## Review model changes
 
 Use **Review** to inspect edits and download a Git patch. The CLI can also write a proposed PR description and compare versions, projects, or model directories.
