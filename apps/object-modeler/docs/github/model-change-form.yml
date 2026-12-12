@@ -1,0 +1,70 @@
+name: OTA 2.0 model change
+description: Describe a business use case that needs a change to the OpenTravel object model.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues before creating a request. Use examples that are safe to share publicly.
+        During triage, a maintainer assigns the designated editor and the target edition milestone.
+  - type: input
+    id: requester-profile
+    attributes:
+      label: Requester profile
+      description: Describe the requester's role or organization type.
+      placeholder: Hotel technology provider, travel seller or API implementer
+    validations:
+      required: true
+  - type: textarea
+    id: business-need
+    attributes:
+      label: Business need and use case
+      description: Describe who is affected, what they are trying to do and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: Current failure or gap
+      description: Show what happens today in a concrete scenario and how it blocks the use case.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: Describe the result that would address the reported problem.
+    validations:
+      required: true
+  - type: textarea
+    id: affected-baseline
+    attributes:
+      label: Affected edition and model
+      description: Identify the published edition and the relevant libraries, objects, contracts or paths.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Anticipated impact
+      description: Describe effects on existing implementations, interoperability, compatibility or migration.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Describe applicable constraints. Enter None if there are no known constraints.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance scenarios
+      description: Give observable examples of how a reviewer can tell whether the change meets the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Sanitized examples
+      description: Add a public-safe example payload, fixture or link when it helps explain the use case.
