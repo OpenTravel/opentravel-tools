@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "opentravel-object-model",
   "version": "0.1.0",
-  "description": "Find and inspect OpenTravel 2.0 objects, resolve published REST and SOAP contracts, and validate JSON and XML payloads.",
+  "description": "Find and inspect OpenTravel 2.0 objects, resolve published REST and SOAP contracts, validate JSON and XML payloads, and assess release candidates.",
   "author": {
     "name": "OpenTravel Alliance"
   },
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "OpenTravel Object Model",
         "shortDescription": "Explore OpenTravel 2.0",
-        "longDescription": "Search and inspect authored OpenTravel 2.0 objects and published releases. Resolve REST and SOAP operations and validate payloads against local publication artifacts.",
+        "longDescription": "Search and inspect authored OpenTravel 2.0 objects and published releases. Resolve REST and SOAP operations and validate payloads against local publication artifacts. Assess pinned release candidates against their issue requirements.",
         "developerName": "OpenTravel Alliance",
         "category": "Developer Tools",
         "capabilities": [

@@ -3,6 +3,7 @@
     "otm-search-model",
     "otm-inspect-model",
     "otm-resolve-operation-contract",
-    "otm-validate-payload"
+    "otm-validate-payload",
+    "otm-assess-release"
   ]
 }
