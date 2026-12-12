@@ -41,6 +41,9 @@ def main():
     web.add_argument("--github-baseline", type=Path, help="Published source baseline descriptor")
     web.add_argument("--github-edition", help="Edition under preparation on GitHub")
     web.add_argument("--github-remote", default="origin", help="Canonical GitHub remote in that clone")
+    web.add_argument("--github-assessment", type=Path, help="Candidate assessment.json for release preview")
+    web.add_argument("--github-release-manifest", type=Path, help="Published edition manifest for release preview")
+    web.add_argument("--github-preview-issue-repo", help="Alternative issue repository for a synthetic preview")
     baseline = commands.add_parser("verify-baseline", help="Verify an edition-tagged authored source")
     baseline.add_argument("descriptor", type=Path)
     baseline.add_argument("--checkout", type=Path, required=True)
@@ -114,16 +117,25 @@ def main():
             return 0
         if args.command == "serve":
             github = None
+            release_preview = None
             options = (args.github_checkout, args.github_baseline, args.github_edition)
             if any(options):
                 if not all(options):
                     raise ValueError("Supply GitHub checkout, baseline descriptor and edition together")
                 from .github_workspace import GitHubWorkspace
+                from .release_preview import ReleasePreview
+                from .traceability import SPECIFICATIONS_REPOSITORY
+
                 github = GitHubWorkspace(args.github_checkout, SourceBaseline.read(args.github_baseline),
                                           args.github_edition, args.work, args.model_schemas, args.github_remote)
+                release_preview = ReleasePreview(
+                    github, assessment=args.github_assessment, published_manifest=args.github_release_manifest,
+                    release_profile=args.profile,
+                    issue_repository=args.github_preview_issue_repo or SPECIFICATIONS_REPOSITORY,
+                )
             workspace = None if github else Workspace(args.source, args.work, args.model_schemas)
             serve(workspace, args.port, reference=args.reference, release_profile=args.profile,
-                  compiler=args.compiler_lib, exports=args.exports, github=github)
+                  compiler=args.compiler_lib, exports=args.exports, github=github, release_preview=release_preview)
             return 0
         workspace = Workspace(args.source, args.work, args.model_schemas)
         if args.command == "validate-library":
