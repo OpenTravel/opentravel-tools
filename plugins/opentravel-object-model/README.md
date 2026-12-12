@@ -1,6 +1,6 @@
 # OpenTravel Object Model plugin
 
-Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contracts, and validate payloads. OpenTravel Object Model includes four portable [Agent Skills](https://agentskills.io/specification) and a read-only Python CLI. Use them with Claude Code, Codex, GitHub Copilot, Cursor, or another compatible coding agent that can run the CLI in its working environment.
+Search and inspect OpenTravel 2.0 libraries, find published REST and SOAP contracts, validate payloads, and assess release candidates. OpenTravel Object Model includes five portable [Agent Skills](https://agentskills.io/specification) and a read-only Python CLI. Use them with Claude Code, Codex, GitHub Copilot, Cursor, or another compatible coding agent that can run the CLI in its working environment.
 
 ## Install
 
@@ -48,9 +48,9 @@ sed 's|\.\./\.\./assets/|./assets/|g' \
 
 Use your agent's skill picker or mention the skill by name in a prompt. In a hosted session, make the Python environment, model or release artifacts, and any payload files available to that session.
 
-### Install all four skills as a Codex plugin
+### Install all five skills as a Codex plugin
 
-This package bundles the four canonical skills selected in [the bundle configuration](https://github.com/OpenTravel/opentravel-tools/blob/main/skills/bundles.json). Add the OpenTravel Tools checkout as a repo marketplace and install the package.
+This package bundles the five canonical skills selected in [the bundle configuration](https://github.com/OpenTravel/opentravel-tools/blob/main/skills/bundles.json). Add the OpenTravel Tools checkout as a repo marketplace and install the package.
 
 ```sh
 codex plugin marketplace add /absolute/path/to/opentravel-tools
@@ -88,6 +88,10 @@ The complete authored model is supplied separately. The historical public OTA 2.
 
 Use `--status` for a particular HTTP response. Supported checks include standalone JSON Schemas, Swagger 2 and OpenAPI operation schemas as described by the tool, XSD roots, and WSDL 1.1 document/literal SOAP envelopes or bare XML bodies. The result identifies which SOAP layers were checked. Business rules, transport, WS-Security, and SOAP faults are outside these checks. CLI exit status is `0` for success, `1` for invalid payloads, and `2` for incomplete, unsupported, or ambiguous inputs and other command errors.
 
+## Assess a release candidate
+
+Use the assessment, acceptance scenarios, semantic diff and generated artifacts from the [Modeler release assessment](../../apps/object-modeler/docs/release-assessment.md). The skill reports evidence for human release review.
+
 ## Skill routing
 
 | Prompt | Skill |
@@ -96,6 +100,7 @@ Use `--status` for a particular HTTP response. Supported checks include standalo
 | “Inspect the fields and imported types on RoomCharacteristics_Summary.” | `otm-inspect-model` |
 | “Which published contract handles this REST operation?” | `otm-resolve-operation-contract` |
 | “Validate this JSON request against the selected operation.” | `otm-validate-payload` |
+| “Does this pinned candidate address its model-change issues?” | `otm-assess-release` |
 
 ## Artwork and standalone distributions
 

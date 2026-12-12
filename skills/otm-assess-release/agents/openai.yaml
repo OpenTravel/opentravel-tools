@@ -1,0 +1,5 @@
+interface:
+  display_name: "Assess OpenTravel Release"
+  short_description: "Review release candidate evidence and business acceptance."
+  icon_small: "../../assets/ota-logo-256x256-white_bg.png"
+  icon_large: "../../assets/ota-logo-white_bg.svg"

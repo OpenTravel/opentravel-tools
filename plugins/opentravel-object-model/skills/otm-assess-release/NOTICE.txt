@@ -1,0 +1,4 @@
+OpenTravel Object Model plugin
+
+The OpenTravel Object Model plugin builds on software originally developed
+by inHotel (https://inhotel.io) and contributed to OpenTravel Alliance.
