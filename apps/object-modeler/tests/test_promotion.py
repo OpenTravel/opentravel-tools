@@ -1,5 +1,6 @@
 """Exercise release planning and retries without accessing GitHub."""
 from dataclasses import replace
+import json
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
@@ -280,3 +281,36 @@ class PromotionTest(TestCase):
         self.assertEqual(github.mutations, earlier)
         self.assertTrue(github.release["draft"])
         self.assertIsNone(github.tag)
+
+
+    def test_notes_warnings_hold_even_when_issue_and_profile_pins_match(self):
+        provenance = json.loads(self.notes_provenance.read_text())
+        provenance["warnings"] = ["A candidate library is outside the release profile"]
+        self.write(self.notes_provenance, provenance)
+        with self.assertRaisesRegex(ValueError, "unresolved warnings"):
+            prepare(self.settings, self.root / "warning")
+
+    def test_local_asset_tampering_is_rejected_before_any_remote_write(self):
+        output, manifest = self.prepare()
+        github = FakeGitHub(manifest)
+        (output / NOTES).write_text("# Different approved note", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "differs from the approved release manifest"):
+            publish_bundle(github, output, manifest, "release-manager")
+        self.assertEqual(github.mutations, [])
+
+    def test_remote_upload_is_verified_against_frozen_digests(self):
+        output, manifest = self.prepare()
+        github = FakeGitHub(manifest)
+        upload = github.upload
+
+        def changes_during_upload(repository, tag, path):
+            if path.name == NOTES:
+                path.write_text("# Bytes changed during upload", encoding="utf-8")
+            upload(repository, tag, path)
+
+        github.upload = changes_during_upload
+        with self.assertRaisesRegex(ValueError, "different or unverifiable bytes"):
+            publish_bundle(github, output, manifest, "release-manager")
+        self.assertTrue(github.release["draft"])
+        self.assertIsNone(github.tag)
+        self.assertEqual(github.issues[1]["state"], "open")

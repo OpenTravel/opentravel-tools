@@ -138,6 +138,11 @@ def prepare(settings, output):
     assessment = versioned(assessment_path, "assessment")
     approval = versioned(settings.approval, "human approval")
     notes = versioned(settings.notes_provenance, "release notes provenance")
+    warnings = notes.get("warnings", [])
+    if not isinstance(warnings, list) or any(not isinstance(message, str) for message in warnings):
+        raise ValueError("Expected a list of warnings in the reviewed notes provenance")
+    if warnings:
+        raise ValueError("Reviewed release notes have unresolved warnings: " + "; ".join(warnings))
     criteria = versioned(settings.criteria, "acceptance snapshot")
     publication = settings.assessment_dir / "publication"
     repository = baseline["repository"]
@@ -241,8 +246,7 @@ def prepare(settings, output):
                     "evidence": evidence_hashes, "files": assets}
         (stage / MANIFEST).write_bytes(json_bytes(manifest))
         sums = {**assets, MANIFEST: digest(stage / MANIFEST)}
-        (stage / CHECKSUMS).write_text("".join(f"{value}  {name}\n" for name, value in sorted(sums.items())),
-                                      encoding="utf-8")
+        (stage / CHECKSUMS).write_bytes(checksum_bytes(sums))
     return manifest
 
 
@@ -343,25 +347,46 @@ def tag_commit(github, endpoint, tag):
     raise ValueError(f"Release tag {tag} does not resolve to a commit")
 
 
-def release_assets(github, endpoint, release, bundle):
+def checksum_bytes(sums):
+    return "".join(f"{value}  {name}\n" for name, value in sorted(sums.items())).encode("utf-8")
+
+
+def verified_bundle_files(bundle, manifest):
+    """Freeze the expected SHA-256 and size of each approved release attachment."""
+    assets = manifest["files"]
+    if set(assets) != {f"OpenTravel-OTA2.0-{manifest['edition']}.zip", EVIDENCE, NOTES}:
+        raise ValueError("The approved manifest does not name the expected release files")
+    sums = {**assets, MANIFEST: sha256(json_bytes(manifest)).hexdigest()}
+    expected = {**sums, CHECKSUMS: sha256(checksum_bytes(sums)).hexdigest()}
+    if {path.name for path in bundle.iterdir()} != expected.keys():
+        raise ValueError("The staged release has missing or unexpected local files")
+    verified = {}
+    for name, checksum in expected.items():
+        path = bundle / name
+        if path.is_symlink() or not path.is_file() or digest(path) != checksum:
+            raise ValueError(f"The staged file differs from the approved release manifest: {name}")
+        verified[name] = (checksum, path.stat().st_size)
+    return verified
+
+
+def release_assets(github, endpoint, release, expected):
     assets_path = f"{endpoint}/releases/{release['id']}/assets?per_page=100"
-    expected = {path.name: path for path in bundle.iterdir()}
     remote = github.api(assets_path, paginate=True)
     names = {item["name"] for item in remote}
     if len(names) != len(remote) or names - expected.keys():
         raise ValueError("The draft has duplicate or unexpected assets")
     for asset in remote:
-        local_file = expected[asset["name"]]
+        checksum, size = expected[asset["name"]]
         if asset.get("state") == "starter" and release["draft"] and asset.get("size") == 0:
             github.api(f"{endpoint}/releases/assets/{asset['id']}", method="DELETE")
             names.remove(asset["name"])
             continue
-        if asset.get("state") != "uploaded" or asset.get("size") != local_file.stat().st_size:
+        if asset.get("state") != "uploaded" or asset.get("size") != size:
             raise ValueError(f"The remote asset has different or unverifiable bytes: {asset['name']}")
         remote_digest = asset.get("digest") or github.asset_digest(f"{endpoint}/releases/assets/{asset['id']}")
-        if remote_digest != "sha256:" + digest(local_file):
+        if remote_digest != "sha256:" + checksum:
             raise ValueError(f"The remote asset has different or unverifiable bytes: {asset['name']}")
-    return [expected[name] for name in sorted(expected.keys() - names)]
+    return sorted(expected.keys() - names)
 
 
 def validate_issue_targets(github, endpoint, manifest, published):
@@ -402,6 +427,7 @@ def update_issue(github, endpoint, actor, issue, manifest, shipped):
 
 def publish_bundle(github, bundle, manifest, manager):
     """Publish a just-verified bundle, resuming only a matching draft or release."""
+    expected = verified_bundle_files(bundle, manifest)
     endpoint, actor = verified_promotion(github, manifest, manager)
     tag, target = manifest["tag"], manifest["source_sha"]
     existing_tag = tag_commit(github, endpoint, tag)
@@ -425,12 +451,15 @@ def publish_bundle(github, bundle, manifest, manager):
         release = github.api(f"{endpoint}/releases", method="POST",
                              payload={"tag_name": tag, "target_commitish": target, "name": title,
                                       "body": body, "draft": True, "prerelease": False})
-    missing = release_assets(github, endpoint, release, bundle)
+    missing = release_assets(github, endpoint, release, expected)
     if missing and not release["draft"]:
         raise ValueError("The published release is missing approved assets")
-    for path in missing:
+    for name in missing:
+        path = bundle / name
+        if path.is_symlink() or digest(path) != expected[name][0]:
+            raise ValueError(f"The staged file changed after release verification: {name}")
         github.upload(manifest["repository"], tag, path)
-    if release_assets(github, endpoint, release, bundle):
+    if release_assets(github, endpoint, release, expected):
         raise ValueError("The release is missing verified assets after upload")
     if release["draft"]:
         verified_promotion(github, manifest, manager)
