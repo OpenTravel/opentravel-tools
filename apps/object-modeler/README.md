@@ -87,6 +87,10 @@ Modeler validates OpenAPI 3.2 documents offline against the OpenAPI Initiative's
 
 The checker also validates XML, standalone JSON schemas, and assigned examples. `check --require-release --review /path/to/review.json` adds the release decision, including a 90/100 overall minimum and reviewer evidence for each manually reviewed area.
 
+## DEx transition
+
+Use the [DEx transition pilot](docs/dex-transition-pilot.md) to compare authoring and publication from both editor routes and record the results.
+
 ## Development checks
 
 Use the LibraryModel schemas from the compiler checkout. The tests construct an example authoring model in a temporary directory.
