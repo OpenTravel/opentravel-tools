@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "./api.js";
+import { api, setWorkspaceToken } from "./api.js";
+import { GitHubDialog } from "./GitHubDialog.jsx";
 import { Catalog } from "./Catalog.jsx";
 import { ObjectEditor } from "./ObjectEditor.jsx";
 import { ObjectDialogs } from "./ObjectDialogs.jsx";
@@ -46,6 +47,7 @@ export default function App() {
         if (signal.aborted) return;
         setCatalog(libraries);
         setCapabilities(settings);
+        setWorkspaceToken(settings.github?.token);
         setInitial(false);
       })
       .catch((error) => {
@@ -182,6 +184,26 @@ export default function App() {
   const openDialog = (kind, value) => setDialog({ kind, value });
   const closeDialog = () => setDialog(null);
   const busy = saving || loadingSelection;
+  const github = capabilities.github;
+  const awaitingIssue = github && !github.issue;
+
+  async function updateGitHub(state, opening) {
+    setWorkspaceToken(state.token);
+    setCapabilities((settings) => ({ ...settings, github: state }));
+    if (opening) {
+      setSelection(null);
+      setPath([]);
+      setView("model");
+      setCatalog(await api("catalog"));
+      message(`Opened specifications issue #${state.issue}.`);
+    } else {
+      if (library) await refresh(library, entity, true);
+      else setCatalog(await api("catalog"));
+      setRevision((value) => value + 1);
+      message("Changes synced to the GitHub pull request.");
+    }
+  }
+
   return (
     <>
       <a className="skip-link" href="#main">Skip to workspace</a>
@@ -193,13 +215,19 @@ export default function App() {
         <div className="masthead-actions">
           <nav className="workspace-nav" aria-label="Workspace views">
             <button aria-current={view === "model" || undefined} disabled={saving} onClick={() => setView("model")}>Model</button>
-            <button aria-current={view === "review" || undefined} disabled={saving} onClick={() => setView("review")}>Review</button>
+            <button aria-current={view === "review" || undefined} disabled={saving || awaitingIssue} onClick={() => setView("review")}>Review</button>
           </nav>
-          <button className="primary" disabled={busy || initial} onClick={() => openDialog("export")}>Export…</button>
+          {github && <button disabled={busy} onClick={() => openDialog("github-open")}>Open assigned issue…</button>}
+          {github?.issue && <button disabled={busy} onClick={() => openDialog("github-sync")}>Sync to GitHub…</button>}
+          <button className="primary" disabled={busy || initial || awaitingIssue} onClick={() => openDialog("export")}>Export…</button>
         </div>
       </header>
+      {github?.issue && <div className="actions">
+        <span>Specifications issue #{github.issue} · {github.branch}</span>
+        {github.pr && <a href={github.pr} target="_blank" rel="noreferrer">Open pull request</a>}
+      </div>}
       <div className="workspace" hidden={view !== "model"}>
-        <Catalog {...{ catalog, selection }} loading={initial} disabled={saving || initial}
+        <Catalog {...{ catalog, selection }} loading={initial} disabled={saving || initial || awaitingIssue}
           onSelect={navigate} onCreate={() => openDialog("new-library")} />
         <main id={view === "model" ? "main" : undefined} className="object-workspace">
           <ObjectEditor {...{ selection, node, tab, busy }} path={activePath} onPath={setPath} onTab={setTab}
@@ -219,7 +247,9 @@ export default function App() {
         <a href="/NOTICE.txt" target="_blank" rel="noopener noreferrer">Notice</a>
         <a href="/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
       </footer>
-      {dialog && (objectDialogs.has(dialog.kind) ? (
+      {dialog && (dialog.kind.startsWith("github-") ? (
+        <GitHubDialog kind={dialog.kind} workspace={github} onResult={updateGitHub} onClose={closeDialog} />
+      ) : objectDialogs.has(dialog.kind) ? (
         <ObjectDialogs {...{ dialog, selection, node, catalog, saveXml }} path={activePath}
           onSelect={navigate} onDelete={deleteObject} onMessage={message} onClose={closeDialog} />
       ) : (

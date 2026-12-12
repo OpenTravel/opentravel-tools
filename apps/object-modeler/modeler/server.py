@@ -99,12 +99,12 @@ def member_payload(root, entity, digest):
 
 
 def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEFAULT_COMPILER,
-          exports=TOOL / "exports"):
+          exports=TOOL / "exports", github=None):
     if not (DIST / "index.html").is_file():
         raise ValueError("Run npm ci and npm run build before starting the editor")
     configured = profile(release_profile) if release_profile else None
 
-    def export(data):
+    def export(workspace, data):
         selected = data.get("name", "")
         if not NCNAME.fullmatch(selected):
             raise ValueError("Choose a folder name with letters, numbers, dashes or underscores")
@@ -170,16 +170,30 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
             return True
 
         def do_GET(self):
+            if github is None:
+                self.get(workspace)
+            else:
+                with github.lock:
+                    self.get(github.workspace)
+
+        def get(self, workspace):
             if not self.authorized():
                 return
             request = urlsplit(self.path)
             args = {key: values[0] for key, values in parse_qs(request.query).items()}
             try:
                 if request.path == "/api/catalog":
-                    self.reply(workspace.catalog())
+                    self.reply(workspace.catalog() if workspace else [])
                 elif request.path == "/api/workspace":
-                    self.reply({"publicationProfile": configured["id"] if configured else None,
-                                "compatibility": reference is not None})
+                    state = {"publicationProfile": configured["id"] if configured else None,
+                             "compatibility": reference is not None}
+                    if github:
+                        state["github"] = github.status()
+                    self.reply(state)
+                elif github and request.path == "/api/github/issues":
+                    self.reply(github.assigned_issues())
+                elif workspace is None and request.path.startswith("/api/"):
+                    self.reply({"error": "Open an assigned issue first"}, 409)
                 elif request.path == "/api/library":
                     key = args["library"]
                     root, digest = workspace.snapshot(key)
@@ -225,6 +239,13 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                 self.reply({"error": str(exc)}, 400)
 
         def do_POST(self):
+            if github is None:
+                self.post(workspace)
+            else:
+                with github.lock:
+                    self.post(github.workspace)
+
+        def post(self, workspace):
             if not self.authorized(modifying=True):
                 return
             try:
@@ -236,8 +257,16 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object")
+                if github and self.path == "/api/github/open":
+                    self.reply(github.open(data["issue"]))
+                    return
+                if github and (workspace is None or self.headers.get("X-Modeler-Workspace") != github.token):
+                    self.reply({"error": "The issue workspace changed. Reload the Modeler to continue."}, 409)
+                    return
                 key = data.get("library")
-                if self.path == "/api/library/create":
+                if github and self.path == "/api/github/sync":
+                    self.reply(github.sync(data["summary"], data["compatibility"], data.get("evidence", [])))
+                elif self.path == "/api/library/create":
                     workspace.create(data["path"], data["namespace"], data["prefix"], data["name"])
                     self.reply({"library": workspace.metadata(data["path"])})
                 elif self.path == "/api/annotation":
@@ -271,7 +300,7 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                         left, right = member(left, data["entity"]), member(right, data["entity"])
                     self.reply(compare(left, right, **data.get("options", {})))
                 elif self.path == "/api/export":
-                    self.reply(export(data))
+                    self.reply(export(workspace, data))
                 else:
                     self.reply({"error": "Operation not found"}, 404)
             except (OSError, ValueError, KeyError, TypeError, AttributeError, ET.Error) as exc:

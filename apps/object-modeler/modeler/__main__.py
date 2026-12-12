@@ -37,6 +37,10 @@ def main():
     web.add_argument("--profile", type=Path, help="Offer a named publication profile in the editor")
     web.add_argument("--compiler-lib", type=Path, default=DEFAULT_COMPILER)
     web.add_argument("--exports", type=Path, default=TOOL / "exports")
+    web.add_argument("--github-checkout", type=Path, help="Local clone of the canonical GitHub source")
+    web.add_argument("--github-baseline", type=Path, help="Published source baseline descriptor")
+    web.add_argument("--github-edition", help="Edition under preparation on GitHub")
+    web.add_argument("--github-remote", default="origin", help="Canonical GitHub remote in that clone")
     baseline = commands.add_parser("verify-baseline", help="Verify an edition-tagged authored source")
     baseline.add_argument("descriptor", type=Path)
     baseline.add_argument("--checkout", type=Path, required=True)
@@ -108,11 +112,21 @@ def main():
             options = {key: getattr(args, key) for key in keys}
             emit(compare_inputs(args.previous, args.current, options, args.entity), args.output)
             return 0
-        workspace = Workspace(args.source, args.work, args.model_schemas)
         if args.command == "serve":
+            github = None
+            options = (args.github_checkout, args.github_baseline, args.github_edition)
+            if any(options):
+                if not all(options):
+                    raise ValueError("Supply GitHub checkout, baseline descriptor and edition together")
+                from .github_workspace import GitHubWorkspace
+                github = GitHubWorkspace(args.github_checkout, SourceBaseline.read(args.github_baseline),
+                                          args.github_edition, args.work, args.model_schemas, args.github_remote)
+            workspace = None if github else Workspace(args.source, args.work, args.model_schemas)
             serve(workspace, args.port, reference=args.reference, release_profile=args.profile,
-                  compiler=args.compiler_lib, exports=args.exports)
-        elif args.command == "validate-library":
+                  compiler=args.compiler_lib, exports=args.exports, github=github)
+            return 0
+        workspace = Workspace(args.source, args.work, args.model_schemas)
+        if args.command == "validate-library":
             validate(workspace.read(args.library), workspace.schemas)
             print(f"{args.library} passes its OTM LibraryModel schema.")
         elif args.command == "compile":

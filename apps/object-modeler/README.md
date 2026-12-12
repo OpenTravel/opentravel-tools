@@ -32,6 +32,8 @@ Drafts live in `--work`. Saving validates a draft library against its original L
 
 See [source baselines and release branches](docs/source-baselines.md) for the GitHub edition workflow.
 
+See [editing a GitHub model-change issue](docs/github-workspace.md) for the local sync workflow.
+
 ## Review model changes
 
 Use the [model change issue contract](docs/github/traceability.md) for issue-linked pull requests to the specifications repository.
