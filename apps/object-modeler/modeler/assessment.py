@@ -41,10 +41,10 @@ def fingerprint(root, suffixes=()):
     return sha256(json_bytes(files)).hexdigest()
 
 
-def candidate_issues(repository, baseline, candidate):
+def candidate_change_records(repository, baseline, candidate):
     changed = run_git(repository, "diff", "--name-only", "--no-renames", "--diff-filter=AM",
                   "-z", baseline, candidate, "--", ".github/model-changes/")
-    issues = set()
+    issues = {}
     for entry in changed.rstrip(b"\0").split(b"\0") if changed else ():
         path = entry.decode("utf-8")
         if not re.fullmatch(r"\.github/model-changes/[1-9][0-9]*\.json", path):
@@ -53,8 +53,15 @@ def candidate_issues(repository, baseline, candidate):
         issue = record.get("issue") if isinstance(record, dict) else None
         if not isinstance(issue, str) or not ISSUE.fullmatch(issue):
             raise ValueError(f"Invalid source issue in {path}")
-        issues.add(issue)
+        if issue in issues:
+            raise ValueError(f"Multiple candidate records refer to {issue}")
+        issues[issue] = record
     return issues
+
+
+def candidate_issues(repository, baseline, candidate):
+    records = candidate_change_records(repository, baseline, candidate)
+    return {issue for issue, record in records.items() if not record.get("deferred_reason")}
 
 
 def scenario_check(publication, check, candidate_fixture=None):
