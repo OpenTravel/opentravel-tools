@@ -5,6 +5,7 @@ import { Catalog } from "./Catalog.jsx";
 import { ObjectEditor } from "./ObjectEditor.jsx";
 import { ObjectDialogs } from "./ObjectDialogs.jsx";
 import { Review } from "./Review.jsx";
+import { ReleasePreview } from "./ReleasePreview.jsx";
 import { WorkspaceDialogs } from "./WorkspaceDialogs.jsx";
 import { memberId, pathKey, xmlDocument } from "./model.js";
 import logo from "./opentravelogo.svg";
@@ -216,6 +217,8 @@ export default function App() {
           <nav className="workspace-nav" aria-label="Workspace views">
             <button aria-current={view === "model" || undefined} disabled={saving} onClick={() => setView("model")}>Model</button>
             <button aria-current={view === "review" || undefined} disabled={saving || awaitingIssue} onClick={() => setView("review")}>Review</button>
+            {github && <button aria-current={view === "release-preview" || undefined} disabled={saving}
+              onClick={() => setView("release-preview")}>Release preview</button>}
           </nav>
           {github && <button disabled={busy} onClick={() => openDialog("github-open")}>Open assigned issue…</button>}
           {github?.issue && <button disabled={busy} onClick={() => openDialog("github-sync")}>Sync to GitHub…</button>}
@@ -236,6 +239,7 @@ export default function App() {
         </main>
       </div>
       {view === "review" && <Review revision={revision} onRemove={(note) => openDialog("remove-note", note)} />}
+      {view === "release-preview" && <ReleasePreview />}
       {notice && (
         <div className={notice.error ? "notice notice-error" : "notice"}>
           <span role={notice.error ? "alert" : "status"}>{notice.message}</span>

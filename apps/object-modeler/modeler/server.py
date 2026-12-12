@@ -99,7 +99,7 @@ def member_payload(root, entity, digest):
 
 
 def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEFAULT_COMPILER,
-          exports=TOOL / "exports", github=None):
+          exports=TOOL / "exports", github=None, release_preview=None):
     if not (DIST / "index.html").is_file():
         raise ValueError("Run npm ci and npm run build before starting the editor")
     configured = profile(release_profile) if release_profile else None
@@ -192,6 +192,10 @@ def serve(workspace, port, *, reference=None, release_profile=None, compiler=DEF
                     self.reply(state)
                 elif github and request.path == "/api/github/issues":
                     self.reply(github.assigned_issues())
+                elif release_preview and request.path == "/api/release-preview":
+                    self.reply(release_preview.read(args.get("pr")))
+                elif release_preview and request.path == "/api/release-preview/artifact":
+                    self.reply(release_preview.artifact(args["sha"], args["base"], args["path"]))
                 elif workspace is None and request.path.startswith("/api/"):
                     self.reply({"error": "Open an assigned issue first"}, 409)
                 elif request.path == "/api/library":

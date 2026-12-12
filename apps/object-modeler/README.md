@@ -34,6 +34,8 @@ See [source baselines and release branches](docs/source-baselines.md) for the Gi
 
 See [editing a GitHub model-change issue](docs/github-workspace.md) for the local sync workflow.
 
+[Preview a release candidate](docs/github/release-preview.md) to inspect the integration branch or an individual pull request.
+
 ## Review model changes
 
 Use the [model change issue contract](docs/github/traceability.md) for issue-linked pull requests to the specifications repository.
