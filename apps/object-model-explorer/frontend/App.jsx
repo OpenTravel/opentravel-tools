@@ -120,7 +120,10 @@ export default function App() {
       setPicking(false);
       if (!keepAddress) main.current?.focus();
     } catch (error) {
-      if (!controller.signal.aborted) report(error.message || "Unable to read the selected model source.", true);
+      if (!controller.signal.aborted) {
+        if (source?.kind === "opentravel") setRelease("");
+        report(error.message || "Unable to read the selected model source.", true);
+      }
     } finally {
       finishLoading(controller);
     }

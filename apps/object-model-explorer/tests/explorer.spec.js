@@ -19,7 +19,7 @@ const names = ["Room", "Rate", "Arrival", "Departure", "Reservation", "Guest", "
 const otm = '<Library xmlns="urn:otm"><Namespace>http://www.opentravel.org/OTM/Common/v1</Namespace>' +
   '<Name>Common</Name><Status>Final</Status>' + names.map((name) => '<BusinessObject name="' + name + '"/>').join("") + '</Library>';
 
-async function mockRelease(page) {
+async function mockRelease(page, { failFirstReleaseLoad = false } = {}) {
   const responses = new Map([
     ["/commits/main", { sha: "revision", commit: { tree: { sha: "root" } } }],
     ["/git/trees/root", { tree: [{ path: "object-model", type: "tree", sha: "object-model" }] }],
@@ -49,8 +49,15 @@ async function mockRelease(page) {
     ] }],
   ]);
   await page.route(api + "/**", async (route) => {
-    const json = responses.get(route.request().url().slice(api.length));
-    await route.fulfill({ status: json ? 200 : 404, json: json || {}, headers: { "access-control-allow-origin": "*" } });
+    const path = route.request().url().slice(api.length);
+    const headers = { "access-control-allow-origin": "*" };
+    if (failFirstReleaseLoad && path === "/git/trees/release?recursive=1") {
+      failFirstReleaseLoad = false;
+      await route.fulfill({ status: 503, headers });
+      return;
+    }
+    const json = responses.get(path);
+    await route.fulfill({ status: json ? 200 : 404, json: json || {}, headers });
   });
   const publishedFiles = new Set([
     `/revision/${releasePath}/${release}/schemas/Room_1_0_0.xsd`,
@@ -75,8 +82,8 @@ test("passes the existing model and source adapter checks", async ({ page }) => 
   await expect(page.locator("body")).toHaveAttribute("data-test-result", "pass");
 });
 
-test("static Pages build loads a release and refresh opens the picker", async ({ page }) => {
-  await mockRelease(page);
+test("static Pages build retries a release and refresh opens the picker", async ({ page }) => {
+  await mockRelease(page, { failFirstReleaseLoad: true });
   await page.goto("http://127.0.0.1:4174/explorer/");
   await expect(page.locator(".brand-name")).toHaveText("Object Model Explorer");
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
@@ -86,6 +93,9 @@ test("static Pages build loads a release and refresh opens the picker", async ({
   await expect(releases.getByRole("option")).toHaveText([
     `OTA 2.0 · ${release}`, `OTA 1.0 · ${legacyRelease}`, earlierRelease, earlierLegacyRelease,
   ]);
+  await expect(releases).toHaveValue("");
+  await releases.selectOption(release);
+  await expect(page.locator("#source-status")).toContainText("GitHub returned HTTP 503");
   await expect(releases).toHaveValue("");
   await releases.selectOption(release);
   await expect(page.getByRole("button", { name: "Change model source" })).toBeVisible();
