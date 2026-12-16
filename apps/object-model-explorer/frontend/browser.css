@@ -123,6 +123,10 @@ b, strong { font-weight: 500; }
   #opentravel-release,
   #opentravel-release::picker(select) { appearance: base-select; }
   #opentravel-release::picker(select) {
+    position-try-order: normal;
+    inline-size: anchor-size(self-inline);
+    max-block-size: stretch;
+    margin-block: 4px;
     border: 1px solid var(--control-line);
     border-radius: 10px;
     background: var(--surface);
@@ -130,7 +134,10 @@ b, strong { font-weight: 500; }
   }
   #opentravel-release :is(optgroup, option) { line-height: normal; }
   #opentravel-release optgroup { padding-block-start: 4px; }
-  #opentravel-release option { padding-block: 2px; }
+  #opentravel-release option {
+    padding-block: 2px;
+    overflow-wrap: anywhere;
+  }
 }
 .source-panel input[type="file"] {
   padding: 3px;
