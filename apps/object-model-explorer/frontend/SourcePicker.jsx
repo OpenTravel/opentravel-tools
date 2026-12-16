@@ -20,10 +20,10 @@ export default function SourcePicker({
       <label htmlFor="opentravel-release">Release folder</label>
       <select id="opentravel-release" value={release} disabled={!releaseGroups.length}
         onChange={(event) => chooseRelease(event.target.value)}>
-        <option value="">Select a release</option>
+        <option value="" disabled hidden />
         {!!releaseGroups.length && <optgroup label="Latest releases">
           {releaseGroups.map(({ version, releases: [{ name }] }) => <option key={name} value={name}>
-            {`OTA ${version} · ${name} (latest)`}
+            {`OTA ${version} · ${name}`}
           </option>)}
         </optgroup>}
         {releaseGroups.filter(({ releases }) => releases.length > 1).map(({ version, releases }) => (

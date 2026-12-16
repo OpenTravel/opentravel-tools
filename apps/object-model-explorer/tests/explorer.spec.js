@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const app = fileURLToPath(new URL("../", import.meta.url));
 const release = "OTA2.0_2020A_ObjectSuite";
-const laterRelease = "OTA2.0_2020B_ObjectSuite";
+const earlierRelease = "OTA2.0_2018A_ObjectSuite";
 const legacyRelease = "OTA2017B";
 const earlierLegacyRelease = "OTA2001A";
 const repository = "OpenTravel/opentravel-specifications";
@@ -38,7 +38,7 @@ async function mockRelease(page) {
     ] }],
     ["/git/trees/releases", { tree: [
       { path: release, type: "tree", sha: "release" },
-      { path: laterRelease, type: "tree", sha: "later-release" },
+      { path: earlierRelease, type: "tree", sha: "earlier-release" },
     ] }],
     ["/commits/" + archive, { sha: archive, commit: { tree: { sha: "archive-root" } } }],
     ["/git/trees/archive-root", { tree: [{ path: "OTA2.0", type: "tree", sha: "archive-ota2" }] }],
@@ -84,9 +84,9 @@ test("static Pages build loads a release and refresh opens the picker", async ({
   await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
   const releases = page.getByRole("combobox", { name: "Release folder" });
   await expect(releases.getByRole("option")).toHaveText([
-    "Select a release", `OTA 2.0 · ${laterRelease} (latest)`, `OTA 1.0 · ${legacyRelease} (latest)`,
-    release, earlierLegacyRelease,
+    `OTA 2.0 · ${release}`, `OTA 1.0 · ${legacyRelease}`, earlierRelease, earlierLegacyRelease,
   ]);
+  await expect(releases).toHaveValue("");
   await releases.selectOption(release);
   await expect(page.getByRole("button", { name: "Change model source" })).toBeVisible();
   const viewport = page.viewportSize();
