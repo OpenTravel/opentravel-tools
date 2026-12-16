@@ -10,7 +10,7 @@ See the [changelog](../../CHANGELOG.md) for release notes.
 
 [Open the hosted Explorer](https://opentravel.github.io/opentravel-tools/explorer/) and follow the [User Guide](docs/user-guide.md) to browse a published schema or inspect an authored library.
 
-The **OpenTravel** source lists published releases in the [OpenTravel Specifications repository](https://github.com/OpenTravel/opentravel-specifications/tree/main/object-model/OTA2.0/releases). Set `OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY` in [`config.js`](frontend/config.js) to change the repository root.
+The **OpenTravel** source lists published OTA 2.0 and OTA 1.0 releases, with the latest from each series at the top. Set `OPEN_TRAVEL_MODEL_ROOT` in [`config.js`](frontend/config.js) to change the [OpenTravel Specifications model root](https://github.com/OpenTravel/opentravel-specifications/tree/main/object-model).
 
 ## Run the React app locally
 

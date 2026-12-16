@@ -5,7 +5,7 @@ const modes = [
 ];
 
 export default function SourcePicker({
-  visible, mode, chooseMode, selectedChoice, folders, release, chooseRelease, retry, listReleases,
+  visible, mode, chooseMode, selectedChoice, releaseGroups, release, chooseRelease, retry, listReleases,
   address, setAddress, loadAddress, loadFiles, openOfflineSnapshot, feedback, skipped,
 }) {
   return <section className="source-panel" id="source-panel" aria-labelledby="source-heading" hidden={!visible}>
@@ -18,10 +18,19 @@ export default function SourcePicker({
     </fieldset>
     <div id="opentravel-source" hidden={mode !== "opentravel"}>
       <label htmlFor="opentravel-release">Release folder</label>
-      <select id="opentravel-release" value={release} disabled={!folders.length}
+      <select id="opentravel-release" value={release} disabled={!releaseGroups.length}
         onChange={(event) => chooseRelease(event.target.value)}>
-        <option value="">Select a release</option>
-        {folders.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+        <option value="" disabled hidden />
+        {!!releaseGroups.length && <optgroup label="Latest releases">
+          {releaseGroups.map(({ version, releases: [{ name }] }) => <option key={name} value={name}>
+            {`OTA ${version} · ${name}`}
+          </option>)}
+        </optgroup>}
+        {releaseGroups.filter(({ releases }) => releases.length > 1).map(({ version, releases }) => (
+          <optgroup key={version} label={`OTA ${version} archive`}>
+            {releases.slice(1).map(({ name }) => <option key={name} value={name}>{name}</option>)}
+          </optgroup>
+        ))}
       </select>
       <button className="action" type="button" id="retry-releases" hidden={!retry} onClick={() => listReleases()}>
         Retry loading releases

@@ -187,17 +187,33 @@ async function githubSource(address, signal) {
   return readGitHubSource(await resolveGitHub(address, signal), signal);
 }
 
-async function openTravelFolders(address, signal) {
-  const source = await resolveGitHub(address, signal);
-  if (source.kind === "blob") throw Error("The OpenTravel source must point to a GitHub folder.");
+async function releaseSubfolders(source, signal) {
   const listing = await githubJson(source.api, "/git/trees/" + source.tree, signal);
   if (listing.truncated) throw Error("GitHub could not list all OpenTravel release folders.");
   return listing.tree.filter(({ type }) => type === "tree").map(({ path, sha }) => ({
-    name: path,
-    load: (loadSignal) => readGitHubSource(
-      { ...source, relative: [...source.relative, path], tree: sha }, loadSignal
-    ),
+    ...source, name: path, relative: [...source.relative, path], tree: sha,
   }));
 }
 
-export { localSource, githubSource, openTravelFolders };
+async function openTravelReleases(address, signal) {
+  const source = await resolveGitHub(address, signal);
+  if (source.kind === "blob") throw Error("The OpenTravel source must point to a GitHub folder.");
+  const families = await releaseSubfolders(source, signal);
+  return Promise.all(["2.0", "1.0"].map(async (version) => {
+    const family = families.find(({ name }) => name === `OTA${version}`);
+    if (!family) throw Error(`GitHub could not find the OTA ${version} folder.`);
+    const folders = await releaseSubfolders(family, signal);
+    const root = folders.find(({ name }) => name === "releases");
+    if (!root) throw Error(`GitHub could not find the OTA ${version} release folder.`);
+    const releases = await releaseSubfolders(root, signal);
+    return {
+      version,
+      releases: releases.map((release) => ({
+        name: release.name,
+        load: (loadSignal) => readGitHubSource(release, loadSignal),
+      })),
+    };
+  }));
+}
+
+export { localSource, githubSource, openTravelReleases };
