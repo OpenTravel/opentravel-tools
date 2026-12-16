@@ -284,18 +284,24 @@
     }
   });
 
-  test('lists immediate release folders before fetching the selected model', async () => {
+  test('lists both release series before fetching the selected model', async () => {
     const api = 'https://api.github.com/repos/OpenTravel/Models';
-    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/revision/OTA2.0/Release/Room_2_0_0.xsd';
+    const raw = 'https://raw.githubusercontent.com/OpenTravel/Models/revision/OTA1.0/releases/OTA2017B/Room.xsd';
     const responses = new Map([
       [api + '/commits/main', {sha: 'revision', commit: {tree: {sha: 'root'}}}],
-      [api + '/git/trees/root', {tree: [{path: 'OTA2.0', type: 'tree', sha: 'ota2'}]}],
-      [api + '/git/trees/ota2', {tree: [
-        {path: 'Release', type: 'tree', sha: 'release'},
+      [api + '/git/trees/root', {tree: [
+        {path: 'OTA1.0', type: 'tree', sha: 'ota1'},
+        {path: 'OTA2.0', type: 'tree', sha: 'ota2'},
+      ]}],
+      [api + '/git/trees/ota2', {tree: [{path: 'releases', type: 'tree', sha: 'ota2-releases'}]}],
+      [api + '/git/trees/ota1', {tree: [{path: 'releases', type: 'tree', sha: 'ota1-releases'}]}],
+      [api + '/git/trees/ota2-releases', {tree: [{path: 'OTA2.0_2020A_ObjectSuite', type: 'tree', sha: 'ota2-release'}]}],
+      [api + '/git/trees/ota1-releases', {tree: [
+        {path: 'OTA2017B', type: 'tree', sha: 'ota1-release'},
         {path: 'README.md', type: 'blob', sha: 'readme'},
       ]}],
-      [api + '/git/trees/release?recursive=1', {tree: [
-        {path: 'Room_2_0_0.xsd', type: 'blob', mode: '100644'},
+      [api + '/git/trees/ota1-release?recursive=1', {tree: [
+        {path: 'Room.xsd', type: 'blob', mode: '100644'},
       ]}],
       [raw, xsd],
     ]);
@@ -309,12 +315,13 @@
     };
     try {
       const signal = new AbortController().signal;
-      const folders = await ExplorerSources.openTravelFolders('https://github.com/OpenTravel/Models/tree/main/OTA2.0', signal);
-      equal(folders.map(({name}) => name), ['Release']);
-      equal(requests, [...responses.keys()].slice(0, 3));
-      const source = await folders[0].load(signal);
-      equal([source.revision, source.libraries[0].filename], ['revision', 'Room_2_0_0.xsd']);
-      equal(requests, [...responses.keys()]);
+      const groups = await ExplorerSources.openTravelReleases('https://github.com/OpenTravel/Models/tree/main', signal);
+      equal(groups.map(({version, releases}) => [version, releases.map(({name}) => name)]),
+        [['2.0', ['OTA2.0_2020A_ObjectSuite']], ['1.0', ['OTA2017B']]]);
+      equal(requests.slice().sort(), [...responses.keys()].slice(0, -2).sort());
+      const source = await groups[1].releases[0].load(signal);
+      equal([source.revision, source.libraries[0].filename], ['revision', 'Room.xsd']);
+      equal(requests.slice(-2), [...responses.keys()].slice(-2));
     } finally {
       window.fetch = realFetch;
     }

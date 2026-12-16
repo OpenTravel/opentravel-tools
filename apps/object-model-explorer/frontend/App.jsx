@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { byName, createCatalog, explorePage, readRoute, resolveView, routeHref } from "./catalog.js";
-import { OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY } from "./config.js";
+import { OPEN_TRAVEL_MODEL_ROOT } from "./config.js";
 import { buildModel } from "./model.js";
-import { githubSource, localSource, openTravelFolders } from "./sources.js";
+import { githubSource, localSource, openTravelReleases } from "./sources.js";
 import ModelView from "./ModelView.jsx";
 import SourcePicker from "./SourcePicker.jsx";
 import { NamespaceTree } from "./ViewComponents.jsx";
@@ -63,7 +63,7 @@ export default function App() {
   const [skipped, setSkipped] = useState([]);
   const [release, setRelease] = useState("");
   const [address, setAddress] = useState(initial.source.kind === "custom" ? initial.source.value : "");
-  const [folders, setFolders] = useState([]);
+  const [releaseGroups, setReleaseGroups] = useState([]);
   const [retry, setRetry] = useState(false);
   const request = useRef(null);
   const generation = useRef(0);
@@ -146,16 +146,18 @@ export default function App() {
 
   async function listReleases(savedRelease) {
     const controller = startLoading("Loading OpenTravel releases…");
-    setFolders([]);
+    setReleaseGroups([]);
     setRelease("");
     setRetry(false);
     try {
-      const result = await openTravelFolders(OPEN_TRAVEL_MODEL_DEFAULT_REPOSITORY, controller.signal);
+      const groups = await openTravelReleases(OPEN_TRAVEL_MODEL_ROOT, controller.signal);
       if (controller.signal.aborted) return;
-      setFolders(result.sort((a, b) => byName.compare(b.name, a.name)));
+      const result = groups.filter(({ releases }) => releases.length);
+      for (const { releases } of result) releases.sort((a, b) => byName.compare(b.name, a.name));
+      setReleaseGroups(result);
       report(result.length ? "" : "No release folders were found.");
       if (savedRelease) {
-        const folder = result.find(({ name }) => name === savedRelease);
+        const folder = result.flatMap(({ releases }) => releases).find(({ name }) => name === savedRelease);
         if (folder) void loadRelease(folder, true);
         else report("The release in this link is unavailable. Choose a release folder.", true);
       }
@@ -182,7 +184,7 @@ export default function App() {
       if (request.current) {
         request.current.abort();
         report();
-        if (mode === "opentravel" && !folders.length) setRetry(true);
+        if (mode === "opentravel" && !releaseGroups.length) setRetry(true);
       }
       setPicking(false);
     } else {
@@ -288,8 +290,8 @@ export default function App() {
       </aside>
       <main id="main-content" className={"main" + (picking ? " choosing-source" : "")} tabIndex={-1} ref={main}>
         <SourcePicker visible={picking} mode={mode} chooseMode={chooseMode} selectedChoice={selectedChoice}
-          folders={folders} release={release} chooseRelease={(name) => {
-            const folder = folders.find((item) => item.name === name);
+          releaseGroups={releaseGroups} release={release} chooseRelease={(name) => {
+            const folder = releaseGroups.flatMap(({ releases }) => releases).find((item) => item.name === name);
             if (folder) void loadRelease(folder);
             else setRelease("");
           }} retry={retry} listReleases={listReleases}

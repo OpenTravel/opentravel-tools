@@ -1,6 +1,6 @@
 # Object Model Explorer User Guide
 
-Use the Explorer to read OpenTravel 2.0 libraries and published XML or JSON schemas in your browser. An authored OTM library describes model entities and their relationships. A published schema describes the structure of XML or JSON messages.
+Use the Explorer to read OpenTravel 2.0 libraries and published OpenTravel 1.0 and 2.0 schemas in your browser. An authored OTM library describes model entities and their relationships. A published schema describes the structure of XML or JSON messages.
 
 ## Choose a model source
 
@@ -8,7 +8,7 @@ Use the Explorer to read OpenTravel 2.0 libraries and published XML or JSON sche
 
 | Option | What to open |
 | --- | --- |
-| **OpenTravel** | Choose a published OpenTravel 2.0 release from **Release folder**. |
+| **OpenTravel** | Choose a published OTA 2.0 or OTA 1.0 release from **Release folder**. The latest release from each series appears first. |
 | **Custom URL** | Paste a public GitHub link to a repository, folder, or model file in **Model URL**, then press Enter or select the paper-plane button (**Load GitHub source**). Use a full commit SHA in the URL when you need to reopen the same revision. |
 | **Local folder** | In a browser with folder-picker support, use **Open local folder** to select a folder containing `.otm`, `.xsd`, or `.schema.json` files. Extract ZIP archives first. The Explorer reads local files in your browser and keeps them on your device. |
 

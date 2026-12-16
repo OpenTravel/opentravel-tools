@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const app = fileURLToPath(new URL("../", import.meta.url));
 const release = "OTA2.0_2020A_ObjectSuite";
 const laterRelease = "OTA2.0_2020B_ObjectSuite";
+const legacyRelease = "OTA2017B";
+const earlierLegacyRelease = "OTA2001A";
 const repository = "OpenTravel/opentravel-specifications";
 const api = "https://api.github.com/repos/" + repository;
 const releasePath = "object-model/OTA2.0/releases";
@@ -21,7 +23,15 @@ async function mockRelease(page) {
   const responses = new Map([
     ["/commits/main", { sha: "revision", commit: { tree: { sha: "root" } } }],
     ["/git/trees/root", { tree: [{ path: "object-model", type: "tree", sha: "object-model" }] }],
-    ["/git/trees/object-model", { tree: [{ path: "OTA2.0", type: "tree", sha: "ota2" }] }],
+    ["/git/trees/object-model", { tree: [
+      { path: "OTA1.0", type: "tree", sha: "ota1" },
+      { path: "OTA2.0", type: "tree", sha: "ota2" },
+    ] }],
+    ["/git/trees/ota1", { tree: [{ path: "releases", type: "tree", sha: "legacy-releases" }] }],
+    ["/git/trees/legacy-releases", { tree: [
+      { path: earlierLegacyRelease, type: "tree", sha: "earlier-legacy-release" },
+      { path: legacyRelease, type: "tree", sha: "legacy-release" },
+    ] }],
     ["/git/trees/ota2", { tree: [
       { path: "releases", type: "tree", sha: "releases" },
       { path: "source", type: "tree", sha: "source" },
@@ -34,7 +44,9 @@ async function mockRelease(page) {
     ["/git/trees/archive-root", { tree: [{ path: "OTA2.0", type: "tree", sha: "archive-ota2" }] }],
     ["/git/trees/archive-ota2", { tree: [{ path: release, type: "tree", sha: "release" }] }],
     ["/git/trees/release?recursive=1", { tree: [{ path: "schemas/Room_1_0_0.xsd", type: "blob", mode: "100644" }] }],
-    ["/git/trees/later-release?recursive=1", { tree: [{ path: "schemas/Rate_1_0_0.xsd", type: "blob", mode: "100644" }] }],
+    ["/git/trees/legacy-release?recursive=1", { tree: [
+      { path: "OpenTravel_2017B_XML/OTA_HotelResRQ.xsd", type: "blob", mode: "100644" },
+    ] }],
   ]);
   await page.route(api + "/**", async (route) => {
     const json = responses.get(route.request().url().slice(api.length));
@@ -42,7 +54,7 @@ async function mockRelease(page) {
   });
   const publishedFiles = new Set([
     `/revision/${releasePath}/${release}/schemas/Room_1_0_0.xsd`,
-    `/revision/${releasePath}/${laterRelease}/schemas/Rate_1_0_0.xsd`,
+    `/revision/object-model/OTA1.0/releases/${legacyRelease}/OpenTravel_2017B_XML/OTA_HotelResRQ.xsd`,
     `/${archive}/OTA2.0/${release}/schemas/Room_1_0_0.xsd`,
   ]);
   const raw = "https://raw.githubusercontent.com/" + repository;
@@ -70,7 +82,12 @@ test("static Pages build loads a release and refresh opens the picker", async ({
   await expect(page.getByRole("heading", { name: "Model source" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Namespaces" })).toBeHidden();
   await page.getByRole("radio", { name: "OpenTravel", exact: true }).check();
-  await page.getByRole("combobox", { name: "Release folder" }).selectOption(release);
+  const releases = page.getByRole("combobox", { name: "Release folder" });
+  await expect(releases.getByRole("option")).toHaveText([
+    "Select a release", `OTA 2.0 · ${laterRelease} (latest)`, `OTA 1.0 · ${legacyRelease} (latest)`,
+    release, earlierLegacyRelease,
+  ]);
+  await releases.selectOption(release);
   await expect(page.getByRole("button", { name: "Change model source" })).toBeVisible();
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 760 });
@@ -120,7 +137,7 @@ test("retains the launcher and old direct paths with custom GitHub sources", asy
   expect(await vendors.text()).toContain("scheduler\nMIT License");
 });
 
-test("keeps the bookmarked route and restores the selected source on Back and Forward", async ({ page }) => {
+test("keeps the bookmarked route and restores releases from both series on Back and Forward", async ({ page }) => {
   await mockRelease(page);
   await page.goto("http://127.0.0.1:4174/explorer/browse.html#/libraryDictionary.html?path=schemas%2FRoom_1_0_0.xsd");
   const openTravel = page.getByRole("radio", { name: "OpenTravel", exact: true });
@@ -133,15 +150,18 @@ test("keeps the bookmarked route and restores the selected source on Back and Fo
 
   await page.getByRole("button", { name: "Change model source" }).click();
   await expect(openTravel).toBeFocused();
-  await folders.selectOption(laterRelease);
-  await expect(page.locator("#snapshot-label")).toHaveText(laterRelease);
-  await expect(main.getByRole("heading", { name: "Root namespaces" })).toBeVisible();
+  await folders.selectOption(legacyRelease);
+  await expect(page.locator("#snapshot-label")).toHaveText(legacyRelease);
+  await expect(page).toHaveURL(new RegExp(`[?]release=${legacyRelease}#`));
+  await main.getByRole("link", { name: "OpenTravel_2017B_XML", exact: true }).click();
+  await expect(main.getByRole("link", { name: "OTA_HotelResRQ", exact: true })).toBeVisible();
+  await page.goBack();
   await page.goBack();
   await expect(page.locator("#snapshot-label")).toHaveText(release);
   await expect(main.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
   await expect(main.locator(".raw-content")).toContainText('name="Room"');
   await page.goForward();
-  await expect(page.locator("#snapshot-label")).toHaveText(laterRelease);
+  await expect(page.locator("#snapshot-label")).toHaveText(legacyRelease);
   await expect(main.getByRole("heading", { name: "Root namespaces" })).toBeVisible();
 });
 
