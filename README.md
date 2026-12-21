@@ -2,10 +2,11 @@
 
 Tools for editing, validating, publishing, and exploring OpenTravel standards and data models.
 
-- [OpenTravel Object Modeler](apps/object-modeler/) edits authoring libraries, reviews changes, and builds publication candidates in a local workspace.
-- [Launch the OpenTravel Object Model Explorer](https://opentravel.github.io/opentravel-tools/explorer/) to browse libraries and schemas from GitHub or a local folder. See the [Explorer documentation](apps/object-model-explorer/).
-
-- [OpenTravel Object Model plugin](plugins/opentravel-object-model/) provides portable skills for exploring OTA 2.0 libraries, resolving published contracts, and validating payloads. [Individual skills](skills/)
+| Tool | Capabilities | Resources |
+| --- | --- | --- |
+| **OpenTravel Object Modeler** | Edits authoring libraries, reviews changes, and builds publication candidates in a local workspace. | [Modeler documentation](apps/object-modeler/) |
+| **OpenTravel Object Model Explorer** | Browse libraries and schemas from GitHub or a local folder. | [Launch Explorer](https://opentravel.github.io/opentravel-tools/explorer/)<br>[Explorer documentation](apps/object-model-explorer/) |
+| **OpenTravel Object Model plugin** | Provides portable skills for exploring OTA 2.0 libraries, resolving published contracts, and validating payloads. | [Plugin documentation](plugins/opentravel-object-model/)<br>[Individual skills](skills/) |
 
 See the [changelog](CHANGELOG.md) for release notes.
 
